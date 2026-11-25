@@ -1,28 +1,17 @@
 package io.github.kaktushose.jdac.dispatching.events;
 
 import io.github.kaktushose.jdac.annotations.interactions.Modal;
-import io.github.kaktushose.jdac.definitions.interactions.CustomId;
-import io.github.kaktushose.jdac.definitions.interactions.InteractionDefinition;
-import io.github.kaktushose.jdac.definitions.interactions.ModalDefinition;
 import io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent;
 import io.github.kaktushose.jdac.dispatching.events.interactions.ComponentEvent;
-import io.github.kaktushose.jdac.exceptions.InternalException;
-import io.github.kaktushose.jdac.internal.logging.JDACLogger;
+import io.github.kaktushose.jdac.dispatching.reply.ModalReply;
 import io.github.kaktushose.jdac.message.placeholder.Entry;
-import io.github.kaktushose.jdac.message.resolver.ComponentResolver;
 import io.github.kaktushose.jdac.message.resolver.MessageResolver;
 import net.dv8tion.jda.api.components.ModalTopLevelComponent;
 import net.dv8tion.jda.api.events.interaction.GenericInteractionCreateEvent;
-import net.dv8tion.jda.api.interactions.callbacks.IModalCallback;
-import net.dv8tion.jda.internal.utils.Checks;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
 
 import java.util.Collection;
 import java.util.List;
-
-import static io.github.kaktushose.jdac.message.placeholder.Entry.entry;
-import static io.github.kaktushose.jdac.property.internal.IntrospectionAccess.*;
 
 /// Subtype of [ReplyableEvent] that also supports replying with a [Modal].
 ///
@@ -32,9 +21,6 @@ import static io.github.kaktushose.jdac.property.internal.IntrospectionAccess.*;
 public abstract sealed class ModalReplyableEvent<T extends GenericInteractionCreateEvent>
         extends ReplyableEvent<T>
         permits CommandEvent, ComponentEvent {
-
-    private static final Logger log = JDACLogger.getLogger(ModalReplyableEvent.class);
-
 
     /// Acknowledgement of this event with a [Modal]. This will open a popup on the target users Discord client.
     ///
@@ -63,7 +49,7 @@ public abstract sealed class ModalReplyableEvent<T extends GenericInteractionCre
     /// @param components   a [Collection] of [ModalTopLevelComponent]s to add to this modal
     /// @param placeholders the [Entry] placeholders to use for [message resolution][MessageResolver]
     /// @throws IllegalArgumentException if no [Modal] with the given name was found
-    public void replyModal(String modal, Collection<ModalTopLevelComponent> components, Entry... placeholders) {
+    public void replyModal(String modal, Collection<? extends ModalTopLevelComponent> components, Entry... placeholders) {
         reply(null, modal, components, placeholders);
     }
 
@@ -74,7 +60,7 @@ public abstract sealed class ModalReplyableEvent<T extends GenericInteractionCre
     /// @param components   a [Collection] of [ModalTopLevelComponent]s to add to this modal
     /// @param placeholders the [Entry] placeholders to use for [message resolution][MessageResolver]
     /// @throws IllegalArgumentException if no [Modal] with the given name was found
-    public void replyModal(Class<?> origin, String modal, Collection<ModalTopLevelComponent> components, Entry... placeholders) {
+    public void replyModal(Class<?> origin, String modal, Collection<? extends ModalTopLevelComponent> components, Entry... placeholders) {
         reply(origin, modal, components, placeholders);
     }
 
@@ -102,5 +88,9 @@ public abstract sealed class ModalReplyableEvent<T extends GenericInteractionCre
 
         log.debug("Replying to interaction \"{}\" with Modal: \"{}\". [Runtime={}]", definition.displayName(), modalDefinition.displayName(), runtimeId());
         callback.replyModal(modalDefinition.toJDAEntity(new CustomId(runtimeId(), definitionId, ""))).complete();
+    }
+    
+    private void reply(@Nullable Class<?> origin, String modal, Collection<? extends ModalTopLevelComponent> components, Entry... placeholders) {
+        new ModalReply().reply(origin, modal, components, placeholders);
     }
 }
