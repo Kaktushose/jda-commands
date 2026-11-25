@@ -117,7 +117,15 @@ public abstract sealed class AbstractSequencedContainer<E extends Component, R e
         } else {
             consumer.accept(components, component);
         }
-        container = Container.of(components.stream().map(ContainerChildComponent.class::cast).toList());
+
+        container = Container.of(components.stream().map(ContainerChildComponent.class::cast).toList())
+                .withAccentColor(container.getAccentColor())
+                .withDisabled(container.isDisabled())
+                .withSpoiler(container.isSpoiler());
+        if (container.getUniqueId() > 0) {
+            container = container.withUniqueId(container.getUniqueId());
+        }
+
         return self();
     }
 
