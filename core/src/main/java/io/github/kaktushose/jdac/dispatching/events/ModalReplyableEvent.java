@@ -64,6 +64,32 @@ public abstract sealed class ModalReplyableEvent<T extends GenericInteractionCre
         reply(origin, modal, components, placeholders);
     }
 
+    private void reply(@Nullable Class<?> origin, String modal, Collection<ModalTopLevelComponent> components, Entry... placeholders) {
+        if (!(jdaEvent() instanceof IModalCallback callback)) {
+            throw new InternalException("reply-failed", entry("event", jdaEvent().getClass().getName()));
+        }
+        Checks.notEmpty(components, "Modal components");
+
+        InteractionDefinition definition = scopedInvocationContext().definition();
+        String className = origin == null ? definition.classDescription().name() : origin.getName();
+        String definitionId = InteractionDefinition.createDefinitionId(className, modal);
+        ModalDefinition modalDefinition = scopedInteractionRegistry().find(
+                ModalDefinition.class,
+                false,
+                it -> it.definitionId().equals(definitionId)
+        );
+
+        var entryMap = Entry.toMap(placeholders);
+        ComponentResolver<ModalTopLevelComponent> resolver = new ComponentResolver<>(scopedMessageResolver(), ModalTopLevelComponent.class);
+        modalDefinition = modalDefinition.with(
+                scopedMessageResolver().resolve(modalDefinition.title(), scopedUserLocale(), entryMap),
+                resolver.resolve(components, scopedUserLocale(), entryMap)
+        );
+
+        log.debug("Replying to interaction \"{}\" with Modal: \"{}\". [Runtime={}]", definition.displayName(), modalDefinition.displayName(), runtimeId());
+        callback.replyModal(modalDefinition.toJDAEntity(new CustomId(runtimeId(), definitionId, ""))).complete();
+    }
+    
     private void reply(@Nullable Class<?> origin, String modal, Collection<? extends ModalTopLevelComponent> components, Entry... placeholders) {
         new ModalReply().reply(origin, modal, components, placeholders);
     }

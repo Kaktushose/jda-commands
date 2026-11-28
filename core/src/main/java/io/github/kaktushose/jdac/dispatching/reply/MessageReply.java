@@ -6,6 +6,15 @@ import io.github.kaktushose.jdac.embeds.Embed;
 import io.github.kaktushose.jdac.embeds.EmbedConfig;
 import io.github.kaktushose.jdac.message.i18n.I18n;
 import io.github.kaktushose.jdac.message.placeholder.Entry;
+import io.github.kaktushose.jdac.message.resolver.ComponentResolver;
+import net.dv8tion.jda.api.components.ActionComponent;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.actionrow.ActionRowChildComponent;
+import net.dv8tion.jda.api.components.buttons.Button;
+import net.dv8tion.jda.api.components.replacer.ComponentReplacer;
+import net.dv8tion.jda.api.components.selections.EntitySelectMenu;
+import net.dv8tion.jda.api.components.selections.SelectMenu;
+import net.dv8tion.jda.api.components.selections.StringSelectMenu;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.actionrow.ActionRowChildComponent;
 import net.dv8tion.jda.api.entities.Message;
@@ -175,5 +184,86 @@ public sealed class MessageReply extends ActionComponentResolver permits Configu
             replyAction.addComponents(ActionRow.of(items));
         }
         return new SendableReply(this);
+    }
+
+    protected ComponentReplacer resolver() {
+        return ComponentReplacer.of(Component.class, _ -> true, this::resolve);
+    }
+
+    private ActionRowChildComponent resolve(Component<?, ?, ?, ?> component) {
+        var className = component.origin().map(Class::getName)
+                .orElseGet(() -> scopedInvocationContext().definition().methodDescription().declaringClass().getName());
+        String definitionId = InteractionDefinition.createDefinitionId(className, component.name());
+
+        var definition = findDefinition(component, definitionId, className);
+
+        int uniqueId = Objects.requireNonNullElse(definition.uniqueId(), -1);
+        final CustomId customId = createId(definition, component);
+
+        ActionRowChildComponent item = switch (definition) {
+            case ButtonDefinition buttonDefinition ->
+                    buttonDefinition.toJDAEntity(customId).withDisabled(!component.enabled());
+            case SelectMenuDefinition<?> menuDefinition ->
+                    menuDefinition.toJDAEntity(customId).withDisabled(!component.enabled());
+        };
+
+        item = switch (component) {
+            case ButtonComponent buttonComponent -> buttonComponent.callback().apply((Button) item);
+            case EntitySelectMenuComponent entitySelectMenuComponent ->
+                    entitySelectMenuComponent.callback().apply(((EntitySelectMenu) item).createCopy()).build();
+            case StringSelectComponent stringSelectComponent ->
+                    stringSelectComponent.callback().apply(((StringSelectMenu) item).createCopy()).build();
+            case UnspecificComponent unspecificComponent -> unspecificComponent.callback().apply(item);
+        };
+
+        // All ActionRowComponents are ActionComponents
+        String itemCustomId = ((ActionComponent) item).getCustomId();
+
+        // check if custom id was overridden manually by user,
+        // if yes set the user-set custom id as the new payload
+        if (!customId.merged().equals(itemCustomId)) {
+            String modified = new CustomId(customId.runtimeId(), customId.definitionId(), itemCustomId).merged();
+
+            item = switch (item) {
+                case Button button -> button.withCustomId(modified);
+                case SelectMenu menu -> menu.createCopy().setCustomId(modified).build();
+                default -> throw new IllegalArgumentException("Can't be reached!");
+            };
+        }
+
+
+        if (uniqueId > 0) {
+            item = item.withUniqueId(uniqueId);
+        }
+        item = resolver.resolve(item, scopedUserLocale(), component.placeholder());
+        log.debug("Reply Debug: Adding component \"{}\" to the reply", definition.displayName());
+        return item;
+    }
+
+    private <D extends ComponentDefinition<?>, T extends Component<T, ?, ?, D>> D findDefinition(Component<T, ?, ?, D> component, String definitionId, String className) {
+        InteractionRegistry registry = scopedInteractionRegistry();
+
+        try {
+            // this cast is effective safe
+            D definition = registry.find(component.definitionClass(), false, it ->
+                    it.definitionId().equals(definitionId)
+            );
+
+            return component.build(definition);
+        } catch (IllegalArgumentException e) { // only check if search failed
+            Collection<ModalDefinition> found = registry.find(ModalDefinition.class, it -> it.definitionId().equals(definitionId));
+            if (!found.isEmpty()) {
+                throw new IllegalArgumentException(
+                        JDACException.errorMessage("modal-as-component", entry("method", "%s#%s".formatted(className, component.name())))
+                );
+            }
+            throw e;
+        }
+    }
+
+    private CustomId createId(InteractionDefinition definition, Component<?, ?, ?, ?> component) {
+        return component.independent()
+                ? CustomId.independent(definition.definitionId(), component.payload())
+                : new CustomId(scopedRuntime().id(), definition.definitionId(), component.payload());
     }
 }
