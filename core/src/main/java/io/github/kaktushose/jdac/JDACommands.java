@@ -145,7 +145,7 @@ public final class JDACommands {
 
     /// Updates all slash commands that are registered with [CommandScope#GUILD]
     public void updateGuildCommands() {
-        updateGuildCommands(List.of());
+        updater.updateGuildCommands(null);
     }
 
     /// Updates all slash commands that are registered with [CommandScope#GUILD] for the given [Guild]s.
