@@ -12,6 +12,7 @@ import io.github.kaktushose.jdac.definitions.interactions.InteractionDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.MethodBuildContext;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition;
 import io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent;
+import io.github.kaktushose.jdac.embeds.error.ErrorMessageFactory;
 import io.github.kaktushose.jdac.embeds.error.ErrorMessageFactory.ErrorContext;
 import io.github.kaktushose.jdac.exceptions.InternalException;
 import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
@@ -24,6 +25,7 @@ import net.dv8tion.jda.api.entities.detached.IDetachableEntity;
 import net.dv8tion.jda.api.entities.emoji.ApplicationEmoji;
 import net.dv8tion.jda.api.events.interaction.GenericInteractionCreateEvent;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
+import net.dv8tion.jda.api.interactions.InteractionHook;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.utils.Result;
 import net.dv8tion.jda.api.utils.messages.MessageCreateBuilder;
@@ -147,6 +149,25 @@ public final class Helpers {
                 entry("class", definition.classDescription().name()),
                 entry("method", definition.methodDescription().name())
         );
+    }
+
+    /// Sends the [timed out message][ErrorMessageFactory#getTimedOutComponentMessage(GenericInteractionCreateEvent)]
+    /// for an interaction that can't be executed. The interaction must already be acknowledged.
+    ///
+    /// @param event       the [GenericInteractionCreateEvent] of the interaction
+    /// @param hook        the [InteractionHook] of the interaction
+    /// @param factory     the [ErrorMessageFactory] to use
+    /// @param replyConfig the [InteractionDefinition.ReplyConfig] to use
+    public static void sendTimedOutMessage(GenericInteractionCreateEvent event, InteractionHook hook,
+                                           ErrorMessageFactory factory, InteractionDefinition.ReplyConfig replyConfig) {
+        hook.setEphemeral(true)
+                .sendMessage(new MessageCreateBuilder()
+                        .useComponentsV2()
+                        .setComponents(factory.getTimedOutComponentMessage(event))
+                        .build())
+                .setSuppressedNotifications(replyConfig.silent())
+                .setAllowedMentions(replyConfig.allowedMentions())
+                .queue();
     }
 
     public static boolean isValidWithoutComponents(Message message) {
