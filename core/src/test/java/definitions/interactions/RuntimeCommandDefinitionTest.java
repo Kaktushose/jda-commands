@@ -6,9 +6,10 @@ import io.github.kaktushose.jdac.definitions.interactions.command.OptionDataDefi
 import io.github.kaktushose.jdac.definitions.interactions.command.RuntimeCommand;
 import io.github.kaktushose.jdac.definitions.interactions.command.SlashCommandDefinition;
 import io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent;
+import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
+import net.dv8tion.jda.api.interactions.commands.build.OptionData;
 import definitions.TestHelpers;
-import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.InvocationTargetException;
@@ -26,7 +27,7 @@ class RuntimeCommandDefinitionTest {
 
     private static SlashCommandDefinition definition(Class<? extends RuntimeCommand.Handler> handler, RuntimeCommand.Option... options) {
         return new RuntimeCommand("install", "Install the plugin", List.of(options), null, handler)
-                .toDefinition(GLOBAL, TestHelpers.MESSAGE_RESOLVER);
+                .toDefinition(GLOBAL, TestHelpers.MESSAGE_RESOLVER, TestHelpers.validators);
     }
 
     @Test
@@ -40,6 +41,33 @@ class RuntimeCommandDefinitionTest {
         assertEquals(OptionType.INTEGER, option.optionType());
         assertEquals(CommandScope.GLOBAL, definition.commandConfig().scope());
         assertEquals(RecordingHandler.class, definition.classDescription().clazz());
+    }
+
+    @Test
+    void option_withMinAndMax_shouldSetValueRange() {
+        RuntimeCommand.Option count = new RuntimeCommand.Option(int.class, "count", "How many", false).withMin(1).withMax(10);
+
+        OptionData option = definition(RecordingHandler.class, count).commandOptions().getFirst().toJDAEntity();
+
+        assertEquals(1L, option.getMinValue());
+        assertEquals(10L, option.getMaxValue());
+    }
+
+    @Test
+    void option_withMinAndMaxOnString_shouldSetLengthRange() {
+        RuntimeCommand.Option version = new RuntimeCommand.Option(String.class, "version", "Version", false).withMin(3).withMax(8);
+
+        OptionData option = definition(RecordingHandler.class, version).commandOptions().getFirst().toJDAEntity();
+
+        assertEquals(3, option.getMinLength());
+        assertEquals(8, option.getMaxLength());
+    }
+
+    @Test
+    void option_withMinOnBoolean_shouldThrowInvalidDeclarationException() {
+        RuntimeCommand.Option flag = new RuntimeCommand.Option(Boolean.class, "flag", "Flag", false).withMin(1);
+
+        assertThrows(InvalidDeclarationException.class, () -> definition(RecordingHandler.class, flag));
     }
 
     @Test
@@ -64,7 +92,7 @@ class RuntimeCommandDefinitionTest {
         private final List<Object> received = new ArrayList<>();
 
         @Override
-        public void handle(@NonNull CommandEvent event, @NonNull List<Object> arguments) {
+        public void handle(CommandEvent event, List<Object> arguments) {
             received.add(event);
             received.addAll(arguments);
         }
@@ -72,7 +100,7 @@ class RuntimeCommandDefinitionTest {
 
     public static class FailingHandler implements RuntimeCommand.Handler {
         @Override
-        public void handle(@NonNull CommandEvent event, @NonNull List<Object> arguments) {
+        public void handle(CommandEvent event, List<Object> arguments) {
             throw new AssertionError("broken");
         }
     }

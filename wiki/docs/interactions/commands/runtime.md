@@ -99,6 +99,15 @@ new RuntimeCommand.Option(String.class, "version", "The plugin version", true)
         .withAutoComplete(VersionCompletion.class);
 ```
 
+Like the <Min> and <Max> annotations, <RuntimeCommand.Option#withMin(long)> and <RuntimeCommand.Option#withMax(long)>
+set the minimum and maximum value for numeral options or for Strings. Discord enforces both:
+
+```java
+new RuntimeCommand.Option(Integer.class, "count", "How many", false)
+        .withMin(1)
+        .withMax(10);
+```
+
 ### Context Commands
 User and message context commands with names only known at runtime are created with
 <RuntimeContextCommand#message(String, CommandConfig, Class)> or <RuntimeContextCommand#user(String, CommandConfig, Class)>.

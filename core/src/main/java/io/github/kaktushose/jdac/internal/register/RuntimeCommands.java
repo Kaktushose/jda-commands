@@ -63,11 +63,15 @@ public final class RuntimeCommands {
     ///                                     command or if a method is declared incorrectly
     public synchronized List<CommandDefinition> definitions(Class<?> controller, String name, String description, CommandConfig globalConfig) {
         var clazz = registry.descriptor().describe(controller);
-        var built = clazz.hasAnnotation(RuntimeInteraction.class) ? registry.build(clazz, globalConfig) : List.<InteractionDefinition>of();
+        var built = clazz.hasAnnotation(RuntimeInteraction.class)
+                ? registry.build(clazz, globalConfig)
+                : List.<InteractionDefinition>of();
         List<CommandDefinition> commands = built.stream()
                 .filter(CommandDefinition.class::isInstance)
                 .map(CommandDefinition.class::cast)
-                .map(command -> command instanceof SlashCommandDefinition slash ? slash(slash, name, description) : command)
+                .map(command -> command instanceof SlashCommandDefinition slash
+                        ? slash(slash, name, description)
+                        : command)
                 .toList();
         if (commands.isEmpty()) {
             throw new InvalidDeclarationException("runtime-command-method", entry("class", clazz.name()));
@@ -259,5 +263,5 @@ public final class RuntimeCommands {
         return Map.copyOf(commands);
     }
 
-    private record Key(@Nullable Long guild, String name) {}
+    private record Key(@Nullable Long guild, String name) { }
 }

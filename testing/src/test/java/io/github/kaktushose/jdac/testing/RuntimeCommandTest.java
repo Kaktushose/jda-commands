@@ -76,6 +76,7 @@ class RuntimeCommandTest {
         jdaCommands.unregister(10L, "tag");
         jdaCommands.unregister("Quote");
         jdaCommands.unregister("Greet");
+        jdaCommands.unregister("limit");
     }
 
     private static RuntimeCommand command(String name, Class<? extends Handler> handler, RuntimeCommand.Option... options) {
@@ -96,6 +97,18 @@ class RuntimeCommandTest {
         jdaCommands.register(Set.of(), command("install", TypeHandler.class, count));
 
         assertEquals("Long", scenario.slash("install").option("count", Option.integer(5)).invoke().content());
+    }
+
+    @Test
+    void minMaxTest() {
+        RuntimeCommand.Option count = new RuntimeCommand.Option(long.class, "count", "How many", false).withMin(1).withMax(10);
+        jdaCommands.register(Set.of(), command("limit", TypeHandler.class, count));
+
+        jdaCommands.updateGlobalCommands();
+
+        DataObject option = scenario.command("limit").orElseThrow().toData().getArray("options").getObject(0);
+        assertEquals(1, option.getLong("min_value"));
+        assertEquals(10, option.getLong("max_value"));
     }
 
     @Test
@@ -393,7 +406,9 @@ class RuntimeCommandTest {
         private int executions;
 
         @Command("show")
-        public void onShow(CommandEvent event, @Param(name = "user", value = "The user to mention", optional = true) Optional<String> user) {
+        public void onShow(CommandEvent event, @Param(name = "user",
+                value = "The user to mention",
+                optional = true) Optional<String> user) {
             executions++;
             event.with().components("onConfirm").reply(user.map(it -> executions + " " + it).orElse(String.valueOf(executions)));
         }

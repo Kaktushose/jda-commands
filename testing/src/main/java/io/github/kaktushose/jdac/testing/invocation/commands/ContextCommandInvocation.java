@@ -18,6 +18,8 @@ public final class ContextCommandInvocation<T> extends CommandInvocation<Generic
         lenient().when(event.getInteraction()).thenReturn(mock(ContextInteraction.class));
 
         when(event.getTarget()).thenReturn(target);
-        lenient().when(event.getCommandType()).thenReturn(target instanceof Message ? Command.Type.MESSAGE : Command.Type.USER);
+        lenient().when(event.getCommandType()).thenReturn(target instanceof Message
+                ? Command.Type.MESSAGE
+                : Command.Type.USER);
     }
 }

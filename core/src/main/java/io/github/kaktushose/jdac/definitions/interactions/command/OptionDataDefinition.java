@@ -216,7 +216,15 @@ public record OptionDataDefinition(
         return MethodType.methodType(type).wrap().returnType();
     }
 
-    private static List<ConstraintDefinition> indexConstraints(
+    /// Builds the [ConstraintDefinition]s of the constraint annotations of a command option.
+    ///
+    /// @param parameter    the [ParameterDescription] holding the constraint annotations
+    /// @param validators   the corresponding [Validators]
+    /// @param resolvedType the resolved type of the command option
+    /// @return the [ConstraintDefinition]s
+    /// @throws ConfigurationException      if no [Validator] exists for an annotation
+    /// @throws InvalidDeclarationException if an annotation doesn't support the type of the command option
+    static List<ConstraintDefinition> indexConstraints(
             ParameterDescription parameter,
             Validators validators,
             Class<?> resolvedType) {

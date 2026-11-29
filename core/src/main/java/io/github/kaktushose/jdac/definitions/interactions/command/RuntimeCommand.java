@@ -2,12 +2,15 @@ package io.github.kaktushose.jdac.definitions.interactions.command;
 
 import io.github.kaktushose.jdac.JDACommands;
 import io.github.kaktushose.jdac.annotations.UnstableApi;
+import io.github.kaktushose.jdac.annotations.constraints.Max;
+import io.github.kaktushose.jdac.annotations.constraints.Min;
 import io.github.kaktushose.jdac.definitions.description.*;
 import io.github.kaktushose.jdac.definitions.interactions.AutoCompleteDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition.CommandConfig;
 import io.github.kaktushose.jdac.dispatching.events.Event;
 import io.github.kaktushose.jdac.dispatching.events.interactions.AutoCompleteEvent;
 import io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent;
+import io.github.kaktushose.jdac.dispatching.validation.internal.Validators;
 import io.github.kaktushose.jdac.embeds.error.ErrorMessageFactory;
 import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
 import io.github.kaktushose.jdac.message.resolver.MessageResolver;
@@ -16,9 +19,11 @@ import net.dv8tion.jda.api.interactions.commands.OptionType;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.annotation.Annotation;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Modifier;
 import java.util.*;
+import java.util.stream.Stream;
 
 import static io.github.kaktushose.jdac.message.placeholder.Entry.entry;
 
@@ -69,14 +74,16 @@ public record RuntimeCommand(
     ///
     /// @param globalConfig    the global [CommandConfig] to use if this command doesn't define its own
     /// @param messageResolver the [MessageResolver] to resolve the default description with
+    /// @param validators      the [Validators] to check the constraints of the options with
     /// @return the [SlashCommandDefinition] of this command
+    /// @throws InvalidDeclarationException if an option type doesn't support its minimum or maximum
     @ApiStatus.Internal
-    public SlashCommandDefinition toDefinition(CommandConfig globalConfig, MessageResolver messageResolver) {
+    public SlashCommandDefinition toDefinition(CommandConfig globalConfig, MessageResolver messageResolver, Validators validators) {
         List<ParameterDescription> parameters = new ArrayList<>();
         List<OptionDataDefinition> optionDefinitions = new ArrayList<>();
         parameters.add(new ParameterDescription(CommandEvent.class, new Class<?>[0], "event", List.of()));
         for (Option option : options) {
-            ParameterDescription parameter = new ParameterDescription(option.type(), new Class<?>[0], option.name(), List.of());
+            ParameterDescription parameter = new ParameterDescription(option.type(), new Class<?>[0], option.name(), constraints(option));
             Class<?> resolvedType = OptionDataDefinition.resolveType(option.type(), parameter);
             parameters.add(parameter);
             optionDefinitions.add(new OptionDataDefinition(
@@ -88,7 +95,7 @@ public record RuntimeCommand(
                     option.name(),
                     option.description(),
                     option.choices(),
-                    List.of()
+                    OptionDataDefinition.indexConstraints(parameter, validators, resolvedType)
             ));
         }
         MethodDescription method = method(handler, name, parameters, (instance, arguments) -> {
@@ -105,6 +112,22 @@ public record RuntimeCommand(
                 description.isBlank() ? messageResolver.resolve("jdac$no-description", Locale.ENGLISH) : description,
                 optionDefinitions
         );
+    }
+
+    private static List<AnnotationDescription<?>> constraints(Option option) {
+        return Stream.<Annotation>concat(
+                        Stream.ofNullable(option.min()).map(MinValue::new),
+                        Stream.ofNullable(option.max()).map(MaxValue::new)
+                )
+                .<AnnotationDescription<?>>map(RuntimeCommand::annotation)
+                .toList();
+    }
+
+    private static AnnotationDescription<?> annotation(Annotation annotation) {
+        List<AnnotationDescription<?>> meta = Arrays.stream(annotation.annotationType().getAnnotations())
+                .<AnnotationDescription<?>>map(it -> new AnnotationDescription<>(it, List.of()))
+                .toList();
+        return new AnnotationDescription<>(annotation, meta);
     }
 
     private static AutoCompleteDefinition autoComplete(String option, Class<? extends AutoCompleteHandler> handler) {
@@ -167,13 +190,17 @@ public record RuntimeCommand(
     ///                     receives `null` or the default value of a primitive type
     /// @param autoComplete the [AutoCompleteHandler] class of this option or `null` if it has no auto complete
     /// @param choices      the [Choice]s of this option, empty if the value can be chosen freely
+    /// @param min          the minimum value or, for a [String], the minimum length, `null` if there is none
+    /// @param max          the maximum value or, for a [String], the maximum length, `null` if there is none
     public record Option(
             Class<?> type,
             String name,
             String description,
             boolean optional,
             @Nullable Class<? extends AutoCompleteHandler> autoComplete,
-            List<Choice> choices
+            List<Choice> choices,
+            @Nullable Long min,
+            @Nullable Long max
     ) {
 
         /// Constructs a new Option.
@@ -186,7 +213,7 @@ public record RuntimeCommand(
             choices = List.copyOf(choices);
         }
 
-        /// Constructs a new Option without auto complete and choices.
+        /// Constructs a new Option without auto complete, choices, minimum and maximum.
         ///
         /// @param type        the [Class] the option value gets type adapted to
         /// @param name        the name of the command option
@@ -194,7 +221,7 @@ public record RuntimeCommand(
         /// @param optional    whether this command option is optional
         /// @throws InvalidDeclarationException if the type is [Optional] or an [Event]
         public Option(Class<?> type, String name, String description, boolean optional) {
-            this(type, name, description, optional, null, List.of());
+            this(type, name, description, optional, null, List.of(), null, null);
         }
 
         /// Creates a copy of this option with the given [AutoCompleteHandler].
@@ -202,7 +229,7 @@ public record RuntimeCommand(
         /// @param autoComplete the [AutoCompleteHandler] class to use
         /// @return the new [Option]
         public Option withAutoComplete(Class<? extends AutoCompleteHandler> autoComplete) {
-            return new Option(type, name, description, optional, autoComplete, choices);
+            return new Option(type, name, description, optional, autoComplete, choices, min, max);
         }
 
         /// Creates a copy of this option with the given [Choice]s.
@@ -210,7 +237,45 @@ public record RuntimeCommand(
         /// @param choices the [Choice]s to use
         /// @return the new [Option]
         public Option withChoices(Choice... choices) {
-            return new Option(type, name, description, optional, autoComplete, List.of(choices));
+            return new Option(type, name, description, optional, autoComplete, List.of(choices), min, max);
+        }
+
+        /// Creates a copy of this option with the given minimum, which Discord enforces like [Min].
+        ///
+        /// @param min the minimum value or, for a [String], the minimum length
+        /// @return the new [Option]
+        public Option withMin(long min) {
+            return new Option(type, name, description, optional, autoComplete, choices, min, max);
+        }
+
+        /// Creates a copy of this option with the given maximum, which Discord enforces like [Max].
+        ///
+        /// @param max the maximum value or, for a [String], the maximum length
+        /// @return the new [Option]
+        public Option withMax(long max) {
+            return new Option(type, name, description, optional, autoComplete, choices, min, max);
+        }
+    }
+
+    /// A [Min] constraint of an [Option].
+    ///
+    /// @param value the minimum value or length
+    private record MinValue(long value) implements Min {
+
+        @Override
+        public Class<? extends Annotation> annotationType() {
+            return Min.class;
+        }
+    }
+
+    /// A [Max] constraint of an [Option].
+    ///
+    /// @param value the maximum value or length
+    private record MaxValue(long value) implements Max {
+
+        @Override
+        public Class<? extends Annotation> annotationType() {
+            return Max.class;
         }
     }
 

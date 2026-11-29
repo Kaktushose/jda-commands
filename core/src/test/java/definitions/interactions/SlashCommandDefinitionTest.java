@@ -20,8 +20,8 @@ import io.github.kaktushose.jdac.property.internal.JDACIntrospectionImpl;
 import net.dv8tion.jda.api.interactions.commands.Command.Type;
 import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
 import net.dv8tion.jda.api.interactions.commands.build.SubcommandData;
-import definitions.TestHelpers;
 import net.dv8tion.jda.api.utils.data.DataObject;
+import definitions.TestHelpers;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

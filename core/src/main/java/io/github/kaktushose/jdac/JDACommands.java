@@ -162,8 +162,8 @@ public final class JDACommands {
     ///
     /// @param guilds   the ids of the guilds to register the command for or an empty [Set] for a global command
     /// @param commands the [RuntimeCommand]s to register
-    /// @throws InvalidDeclarationException if the commands don't share the same root name or if Discord doesn't accept
-    ///                                     them
+    /// @throws InvalidDeclarationException if the commands don't share the same root name, if an option type doesn't
+    ///                                     support its minimum or maximum or if Discord doesn't accept them
     /// @throws ConfigurationException      if no type adapter exists for one of the option types, if an annotated slash
     ///                                     command with the same name exists or if a runtime command with the same name
     ///                                     is already registered for one of the guilds or in the other [CommandScope]
@@ -172,7 +172,8 @@ public final class JDACommands {
         var definitions = Arrays.stream(commands)
                 .map(command -> command.toDefinition(
                         introspection.get(JDACProperty.GLOBAL_COMMAND_CONFIG),
-                        introspection.get(JDACProperty.MESSAGE_RESOLVER)
+                        introspection.get(JDACProperty.MESSAGE_RESOLVER),
+                        introspection.get(JDACInternalProperties.INTERACTION_REGISTRY).validators()
                 ))
                 .toList();
         register(definitions.getFirst().name().split(" ")[0], definitions, guilds);
