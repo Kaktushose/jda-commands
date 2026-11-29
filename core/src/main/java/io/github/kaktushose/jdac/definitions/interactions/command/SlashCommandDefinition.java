@@ -58,7 +58,7 @@ public record SlashCommandDefinition(
                 ? context.messageResolver().resolve("jdac$no-description", Locale.ENGLISH)
                 : command.desc();
 
-        String name = String.join(" ", interaction.value(), command.value())
+        String name = String.join(" ", interaction == null ? "" : interaction.value(), command.value())
                 .replaceAll(" +", " ")
                 .trim();
 

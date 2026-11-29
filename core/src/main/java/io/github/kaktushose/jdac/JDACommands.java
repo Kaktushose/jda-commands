@@ -1,11 +1,16 @@
 package io.github.kaktushose.jdac;
 
+import io.github.kaktushose.jdac.annotations.UnstableApi;
 import io.github.kaktushose.jdac.annotations.interactions.CommandScope;
 import io.github.kaktushose.jdac.annotations.interactions.EntityMenu;
 import io.github.kaktushose.jdac.annotations.interactions.Interaction;
+import io.github.kaktushose.jdac.annotations.interactions.RuntimeInteraction;
 import io.github.kaktushose.jdac.annotations.interactions.StringMenu;
 import io.github.kaktushose.jdac.definitions.description.ClassFinder;
 import io.github.kaktushose.jdac.definitions.interactions.CustomId;
+import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition;
+import io.github.kaktushose.jdac.definitions.interactions.command.RuntimeCommand;
+import io.github.kaktushose.jdac.definitions.interactions.command.RuntimeContextCommand;
 import io.github.kaktushose.jdac.definitions.interactions.component.ButtonDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.component.menu.SelectMenuDefinition;
 import io.github.kaktushose.jdac.dispatching.JDAEventListener;
@@ -13,8 +18,9 @@ import io.github.kaktushose.jdac.embeds.Embed;
 import io.github.kaktushose.jdac.embeds.EmbedConfig;
 import io.github.kaktushose.jdac.embeds.EmbedDataSource;
 import io.github.kaktushose.jdac.embeds.internal.Embeds;
+import io.github.kaktushose.jdac.exceptions.ConfigurationException;
+import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
 import io.github.kaktushose.jdac.exceptions.internal.JDACException;
-import io.github.kaktushose.jdac.property.internal.IntrospectionEventManager;
 import io.github.kaktushose.jdac.internal.JDAContext;
 import io.github.kaktushose.jdac.internal.logging.JDACLogger;
 import io.github.kaktushose.jdac.internal.register.CommandUpdater;
@@ -23,6 +29,7 @@ import io.github.kaktushose.jdac.property.JDACProperty;
 import io.github.kaktushose.jdac.property.JDACScope;
 import io.github.kaktushose.jdac.property.events.FrameworkShutdownEvent;
 import io.github.kaktushose.jdac.property.events.FrameworkStartEvent;
+import io.github.kaktushose.jdac.property.internal.IntrospectionEventManager;
 import io.github.kaktushose.jdac.property.internal.JDACInternalProperties;
 import io.github.kaktushose.jdac.property.internal.JDACIntrospectionImpl;
 import io.github.kaktushose.jdac.property.internal.extension.Extensions;
@@ -62,7 +69,8 @@ public final class JDACommands {
                 jdaContext,
                 introspection.get(JDACProperty.GUILD_SCOPE_PROVIDER),
                 introspection.get(JDACInternalProperties.INTERACTION_REGISTRY),
-                introspection.get(LOCALIZE_COMMANDS) ? introspection.get(LOCALIZATION_FUNCTION) : (_) -> Map.of()
+                introspection.get(LOCALIZE_COMMANDS) ? introspection.get(LOCALIZATION_FUNCTION) : (_) -> Map.of(),
+                introspection.get(JDACInternalProperties.RUNTIME_COMMANDS)
         );
 
         this.jdaEventListener = new JDAEventListener();
@@ -141,6 +149,113 @@ public final class JDACommands {
         if (introspection.get(JDACProperty.SHUTDOWN_JDA)) {
             jdaContext.shutdown();
         }
+    }
+
+    /// Registers a runtime command that consists of the given [RuntimeCommand]s. The commands must share the same root
+    /// name and can be executed right after registration.
+    ///
+    /// The command gets registered as a guild command for the given guilds or as a global command if no guilds are
+    /// given. Each guild can have its own command with the same name.
+    ///
+    /// This doesn't update the commands at Discord. You have to call [#updateGuildCommands(Collection)] or
+    /// [#updateGlobalCommands()] afterwards.
+    ///
+    /// @param guilds   the ids of the guilds to register the command for or an empty [Set] for a global command
+    /// @param commands the [RuntimeCommand]s to register
+    /// @throws InvalidDeclarationException if the commands don't share the same root name or if Discord doesn't accept
+    ///                                     them
+    /// @throws ConfigurationException      if no type adapter exists for one of the option types, if an annotated slash
+    ///                                     command with the same name exists or if a runtime command with the same name
+    ///                                     is already registered for one of the guilds or in the other [CommandScope]
+    @UnstableApi
+    public void register(Set<Long> guilds, RuntimeCommand... commands) {
+        var definitions = Arrays.stream(commands)
+                .map(command -> command.toDefinition(
+                        introspection.get(JDACProperty.GLOBAL_COMMAND_CONFIG),
+                        introspection.get(JDACProperty.MESSAGE_RESOLVER)
+                ))
+                .toList();
+        register(definitions.getFirst().name().split(" ")[0], definitions, guilds);
+    }
+
+    /// Registers a [RuntimeContextCommand]. The command can be executed right after registration.
+    ///
+    /// The command gets registered as a guild command for the given guilds or as a global command if no guilds are
+    /// given. Each guild can have its own command with the same name.
+    ///
+    /// This doesn't update the commands at Discord. You have to call [#updateGuildCommands(Collection)] or
+    /// [#updateGlobalCommands()] afterwards.
+    ///
+    /// @param guilds  the ids of the guilds to register the command for or an empty [Set] for a global command
+    /// @param command the [RuntimeContextCommand] to register
+    /// @throws InvalidDeclarationException if Discord doesn't accept the command or if a user context command can be
+    ///                                     used outside of guilds
+    /// @throws ConfigurationException      if an annotated context command or a runtime command with the same name is
+    ///                                     already registered for one of the guilds or in the other [CommandScope]
+    @UnstableApi
+    public void register(Set<Long> guilds, RuntimeContextCommand<?> command) {
+        register(command.name(), List.of(command.toDefinition(introspection.get(JDACProperty.GLOBAL_COMMAND_CONFIG))), guilds);
+    }
+
+    /// Registers a runtime command that is defined by a class annotated with [RuntimeInteraction]. Its methods are
+    /// declared like the ones of an [Interaction] class and the given name is used like the value of [Interaction], thus
+    /// the methods can define sub commands and sub command groups. User and message context commands can be defined
+    /// as well, their names aren't affected by the given name. The components and modals of the class get
+    /// registered once, when the class is registered for the first time. The command can be executed right after
+    /// registration.
+    ///
+    /// This doesn't update the commands at Discord. You have to call [#updateGuildCommands(Collection)] or
+    /// [#updateGlobalCommands()] afterwards.
+    ///
+    /// @param controller  the class annotated with [RuntimeInteraction]
+    /// @param name        the root name of the command
+    /// @param description the description of the method without a sub command name or a blank [String] to use the one
+    ///                    of the annotation
+    /// @param guilds      the ids of the guilds to register the command for or an empty [Set] for a global command
+    /// @throws InvalidDeclarationException if the class isn't annotated with [RuntimeInteraction], a method is declared
+    ///                                     incorrectly or if Discord doesn't accept the command
+    /// @throws ConfigurationException      if no type adapter exists for one of the option types, if an annotated slash
+    ///                                     command with the same name exists or if a runtime command with the same name
+    ///                                     is already registered for one of the guilds or in the other [CommandScope]
+    @UnstableApi
+    public void register(Class<?> controller, String name, String description, Set<Long> guilds) {
+        var definitions = introspection.get(JDACInternalProperties.RUNTIME_COMMANDS)
+                .definitions(controller, name, description, introspection.get(JDACProperty.GLOBAL_COMMAND_CONFIG));
+        register(name, definitions, guilds);
+    }
+
+    private void register(String name, List<? extends CommandDefinition> definitions, Set<Long> guilds) {
+        introspection.get(JDACInternalProperties.RUNTIME_COMMANDS).add(name, definitions, guilds);
+        log.debug("Registered runtime command(s) {} for guild(s) {}", definitions.stream().map(CommandDefinition::displayName).toList(), guilds.isEmpty() ? "GLOBAL" : guilds);
+    }
+
+    /// Unregisters a global runtime command. Annotated commands can't be unregistered.
+    ///
+    /// This doesn't update the commands at Discord. You have to call [#updateGlobalCommands()] afterwards.
+    ///
+    /// @param name the root name of the command
+    /// @return `true` if a global runtime command with the given name was registered
+    @UnstableApi
+    public boolean unregister(String name) {
+        return introspection.get(JDACInternalProperties.RUNTIME_COMMANDS).remove(null, name);
+    }
+
+    /// Unregisters a runtime command for the given guild. The command stays registered for its other guilds.
+    /// Annotated commands can't be unregistered.
+    ///
+    /// This doesn't update the commands at Discord. You have to call [#updateGuildCommands(Collection)] afterwards.
+    ///
+    /// @param guildId the id of the guild
+    /// @param name    the root name of the command
+    /// @return `true` if a runtime command with the given name was registered for the guild
+    @UnstableApi
+    public boolean unregister(long guildId, String name) {
+        return introspection.get(JDACInternalProperties.RUNTIME_COMMANDS).remove(guildId, name);
+    }
+
+    /// Updates all slash commands that are registered with [CommandScope#GLOBAL].
+    public void updateGlobalCommands() {
+        updater.updateGlobalCommands();
     }
 
     /// Updates all slash commands that are registered with [CommandScope#GUILD]

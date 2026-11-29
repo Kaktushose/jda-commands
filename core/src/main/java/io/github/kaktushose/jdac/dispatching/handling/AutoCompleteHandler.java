@@ -4,6 +4,7 @@ import io.github.kaktushose.jdac.definitions.interactions.command.OptionDataDefi
 import io.github.kaktushose.jdac.definitions.interactions.command.SlashCommandDefinition;
 import io.github.kaktushose.jdac.dispatching.Runtime;
 import io.github.kaktushose.jdac.dispatching.events.interactions.AutoCompleteEvent;
+import io.github.kaktushose.jdac.property.internal.JDACInternalProperties;
 import io.github.kaktushose.jdac.property.internal.JDACIntrospectionImpl;
 import net.dv8tion.jda.api.events.interaction.command.CommandAutoCompleteInteractionEvent;
 import net.dv8tion.jda.api.interactions.commands.CommandAutoCompleteInteraction;
@@ -22,10 +23,12 @@ public final class AutoCompleteHandler extends EventHandler<CommandAutoCompleteI
     @Nullable @Override
     protected PreparationResult prepare(CommandAutoCompleteInteractionEvent event, Runtime runtime) {
         CommandAutoCompleteInteraction interaction = event.getInteraction();
+        String name = interaction.getFullCommandName();
+        Long guild = event.getGuild() == null ? null : event.getGuild().getIdLong();
 
-        return interactionRegistry.find(SlashCommandDefinition.class, it -> it.name().equals(interaction.getFullCommandName()))
-                .stream()
-                .findFirst()
+        return runtimeIntrospection.get(JDACInternalProperties.RUNTIME_COMMANDS)
+                .find(guild, SlashCommandDefinition.class, it -> it.name().equals(name))
+                .or(() -> interactionRegistry.find(SlashCommandDefinition.class, it -> it.name().equals(name)).stream().findFirst())
                 .map(slashCommandDefinition -> slashCommandDefinition.commandOptions().stream()
                         .filter(option -> option.name().equals(event.getFocusedOption().getName()))
                         .findFirst()

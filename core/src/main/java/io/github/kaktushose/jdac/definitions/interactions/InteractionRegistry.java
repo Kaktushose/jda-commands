@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
 /// Central registry for all [InteractionDefinition]s.
@@ -41,7 +42,7 @@ public record InteractionRegistry(
     /// @param messageResolver the [MessageResolver] instance to use
     /// @param descriptor      the [Descriptor] to use
     public InteractionRegistry(Validators registry, MessageResolver messageResolver, Descriptor descriptor) {
-        this(registry, messageResolver, descriptor, new HashSet<>());
+        this(registry, messageResolver, descriptor, ConcurrentHashMap.newKeySet());
     }
 
     /// Scans all given classes and registers the interactions defined in them.
@@ -77,10 +78,30 @@ public record InteractionRegistry(
                 definitions.size() - oldSize);
     }
 
+    /// Builds the interactions defined in the given class without registering them. Unlike [#index(Iterable, CommandDefinition.CommandConfig)],
+    /// the class doesn't need to be annotated with [Interaction].
+    ///
+    /// @param clazz               the [ClassDescription] to build the interactions from
+    /// @param globalCommandConfig the global [CommandDefinition.CommandConfig]
+    /// @return the built [InteractionDefinition]s
+    public Collection<InteractionDefinition> build(ClassDescription clazz, CommandDefinition.CommandConfig globalCommandConfig) {
+        return interactionDefinitions(
+                clazz,
+                validators,
+                messageResolver,
+                clazz.findAnnotation(Interaction.class).orElse(null),
+                permissions(clazz),
+                autoCompleteDefinitions(clazz),
+                globalCommandConfig
+        );
+    }
+
+    private static Set<String> permissions(ClassDescription clazz) {
+        return clazz.findAnnotation(Permissions.class).map(value -> Set.of(value.value())).orElseGet(Set::of);
+    }
+
     private Collection<InteractionDefinition> indexInteractionClass(ClassDescription clazz, CommandDefinition.CommandConfig globalCommandConfig, Collection<AutoCompleteDefinition> autoCompletes) {
         var interaction = clazz.annotation(Interaction.class);
-
-        final Set<String> permissions = clazz.findAnnotation(Permissions.class).map(value -> Set.of(value.value())).orElseGet(Set::of);
 
         // index interactions
         return interactionDefinitions(
@@ -88,7 +109,7 @@ public record InteractionRegistry(
                 validators,
                 messageResolver,
                 interaction,
-                permissions,
+                permissions(clazz),
                 autoCompletes,
                 globalCommandConfig
         );
@@ -113,7 +134,7 @@ public record InteractionRegistry(
     private Set<InteractionDefinition> interactionDefinitions(ClassDescription clazz,
                                                               Validators validators,
                                                               MessageResolver messageResolver,
-                                                              Interaction interaction,
+                                                              @Nullable Interaction interaction,
                                                               Set<String> permissions,
                                                               Collection<AutoCompleteDefinition> autocompletes,
                                                               CommandDefinition.CommandConfig globalCommandConfig) {

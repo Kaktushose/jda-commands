@@ -54,6 +54,8 @@ provider-invocation-failed = Execution of provider method "{ $class }#{ $method 
 # Invalid Declaration
 command-name-length = Invalid command name "{ $name }" for slash command "{ $method }". Slash commands can only have up to 3 labels.
 invalid-option-data = { $type } is no valid option data type. { $guessedType }
+runtime-command-method = Runtime command class "{ $class }" must be annotated with @RuntimeInteraction and have at least one method annotated with @Command.
+runtime-command-root = All commands of the runtime command "{ $name }" must share the same root name.
 no-validator-found = No Validator implementation found for annotation "{ $annotation }" used at parameter "{ $parameter }".
 validator-type-not-supported =
     The "{ $annotation }" constraint doesn't support the type of parameter "{ $parameter }". Supported types:

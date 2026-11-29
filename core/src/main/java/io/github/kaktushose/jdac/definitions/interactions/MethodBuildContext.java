@@ -7,6 +7,7 @@ import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinit
 import io.github.kaktushose.jdac.dispatching.validation.internal.Validators;
 import io.github.kaktushose.jdac.message.resolver.MessageResolver;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.Set;
@@ -16,7 +17,7 @@ import java.util.Set;
 public record MethodBuildContext(
         Validators validators,
         MessageResolver messageResolver,
-        Interaction interaction,
+        @Nullable Interaction interaction,
         Set<String> permissions,
         ClassDescription clazz,
         MethodDescription method,

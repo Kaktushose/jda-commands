@@ -32,16 +32,19 @@ public final class CommandUpdater {
     private final GuildScopeProvider guildScopeProvider;
     private final InteractionRegistry interactionRegistry;
     private final LocalizationFunction localizationFunction;
+    private final RuntimeCommands runtimeCommands;
 
     /// Constructs a new CommandUpdater.
     public CommandUpdater(JDAContext jdaContext,
                           GuildScopeProvider guildScopeProvider,
                           InteractionRegistry registry,
-                          LocalizationFunction localizationFunction) {
+                          LocalizationFunction localizationFunction,
+                          RuntimeCommands runtimeCommands) {
         this.jdaContext = jdaContext;
         this.guildScopeProvider = guildScopeProvider;
         this.interactionRegistry = registry;
         this.localizationFunction = localizationFunction;
+        this.runtimeCommands = runtimeCommands;
     }
 
     /// Sends the [SlashCommandData] to Discord. This is equivalent to calling [#updateGlobalCommands()] and
@@ -52,17 +55,26 @@ public final class CommandUpdater {
     }
 
     private Set<CommandData> getCommands(CommandScope scope) {
-        var tree = new CommandTree(
-                interactionRegistry.find(SlashCommandDefinition.class, it -> it.commandConfig().scope() == scope)
+        return commandData(interactionRegistry.find(CommandDefinition.class, it -> it.commandConfig().scope() == scope), localizationFunction);
+    }
+
+    /// Transforms the given [CommandDefinition]s to [CommandData]. Slash commands are merged into a [CommandTree].
+    ///
+    /// @param definitions          the [CommandDefinition]s to transform
+    /// @param localizationFunction the [LocalizationFunction] to set
+    /// @return the [CommandData]
+    static Set<CommandData> commandData(Collection<? extends CommandDefinition> definitions, LocalizationFunction localizationFunction) {
+        var tree = new CommandTree(definitions.stream()
+                .filter(SlashCommandDefinition.class::isInstance)
+                .map(SlashCommandDefinition.class::cast)
+                .toList()
         );
         Set<CommandData> commands = new HashSet<>(tree.getSlashCommandData(localizationFunction));
-        log.debug("Generated slash command tree with CommandScope.{}:\n{}", scope, tree);
-        commands.addAll(
-                interactionRegistry.find(ContextCommandDefinition.class, it -> it.commandConfig().scope() == scope)
-                        .stream()
-                        .map(ContextCommandDefinition::toJDAEntity)
-                        .toList()
-        );
+        log.debug("Generated slash command tree:\n{}", tree);
+        definitions.stream()
+                .filter(ContextCommandDefinition.class::isInstance)
+                .map(CommandDefinition::toJDAEntity)
+                .forEach(commands::add);
 
         // set LocalizationFunction
         for (CommandData command : commands) {
@@ -76,6 +88,7 @@ public final class CommandUpdater {
     public void updateGlobalCommands() {
         log.debug("Updating global commands...");
         var commands = getCommands(CommandScope.GLOBAL);
+        commands.addAll(runtimeCommands.global(localizationFunction));
         jdaContext.performTask(jda -> jda.updateCommands().addCommands(commands).queue(), false);
         log.debug("Registered global command(s): {}", commands.stream().map(CommandData::getName).collect(Collectors.toSet()));
     }
@@ -119,6 +132,7 @@ public final class CommandUpdater {
                 guildMapping.get(id).add(command);
             });
         }
+        runtimeCommands.byGuild(localizationFunction).forEach((id, runtime) -> guildMapping.computeIfAbsent(id, _ -> new HashSet<>()).addAll(runtime));
         return guildMapping;
     }
 }

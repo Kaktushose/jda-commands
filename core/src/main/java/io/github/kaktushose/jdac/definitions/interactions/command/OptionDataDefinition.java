@@ -123,6 +123,15 @@ public record OptionDataDefinition(
             ))
     );
 
+    /// Gets the [OptionType] of the given [Class]. Falls back to [OptionType#STRING] if no matching [OptionType]
+    /// exists.
+    ///
+    /// @param type the [Class] to get the [OptionType] of, primitive types must already be wrapped
+    /// @return the [OptionType]
+    static OptionType optionType(Class<?> type) {
+        return CLASS_TO_OPTION_TYPE.getOrDefault(type, OptionType.STRING);
+    }
+
     /// Builds a new [OptionDataDefinition].
     ///
     /// @param parameter        the [ParameterDescription] to build the [OptionDataDefinition] from
@@ -163,7 +172,7 @@ public record OptionDataDefinition(
         String name = parameter.name();
         String description = messageResolver.resolve("jdac$no-description", Locale.ENGLISH);
         boolean isOptional = parameter.type().equals(Optional.class);
-        OptionType optionType = CLASS_TO_OPTION_TYPE.getOrDefault(resolvedType, OptionType.STRING);
+        OptionType optionType = optionType(resolvedType);
 
         var param = parameter.findAnnotation(Param.class);
         if (param.isPresent()) {
@@ -190,7 +199,12 @@ public record OptionDataDefinition(
         );
     }
 
-    private static Class<?> resolveType(Class<?> type, ParameterDescription description) {
+    /// Resolves the type of a command option by wrapping primitive types and unwrapping [Optional].
+    ///
+    /// @param type        the declared type of the command option
+    /// @param description the [ParameterDescription] holding the type argument of an [Optional]
+    /// @return the resolved type
+    static Class<?> resolveType(Class<?> type, ParameterDescription description) {
         if (type.equals(Optional.class)) {
             Class<?> unwrapped = description.typeArguments()[0];
             if (unwrapped == null) {

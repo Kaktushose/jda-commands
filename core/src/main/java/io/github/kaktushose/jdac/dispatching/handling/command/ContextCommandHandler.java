@@ -6,10 +6,14 @@ import io.github.kaktushose.jdac.dispatching.Runtime;
 import io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent;
 import io.github.kaktushose.jdac.dispatching.handling.EventHandler;
 import io.github.kaktushose.jdac.exceptions.InternalException;
+import io.github.kaktushose.jdac.internal.Helpers;
+import io.github.kaktushose.jdac.property.JDACProperty;
+import io.github.kaktushose.jdac.property.internal.JDACInternalProperties;
 import io.github.kaktushose.jdac.property.internal.JDACIntrospectionImpl;
 import net.dv8tion.jda.api.events.interaction.command.GenericContextInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.UserContextInteractionEvent;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -21,10 +25,21 @@ public final class ContextCommandHandler extends EventHandler<GenericContextInte
     }
 
     @Override
-    protected PreparationResult prepare(GenericContextInteractionEvent<?> event, Runtime runtime) {
-        CommandDefinition command = interactionRegistry.find(ContextCommandDefinition.class, true, it ->
-                it.name().equals(event.getFullCommandName())
-        );
+    @Nullable protected PreparationResult prepare(GenericContextInteractionEvent<?> event, Runtime runtime) {
+        String name = event.getFullCommandName();
+        Long guild = event.getGuild() == null ? null : event.getGuild().getIdLong();
+        CommandDefinition command = runtimeIntrospection.get(JDACInternalProperties.RUNTIME_COMMANDS)
+                .find(guild, ContextCommandDefinition.class, it -> it.name().equals(name) && it.commandType() == event.getCommandType())
+                .orElseGet(() -> interactionRegistry.find(ContextCommandDefinition.class, it -> it.name().equals(name))
+                        .stream()
+                        .findFirst()
+                        .orElse(null));
+        if (command == null) {
+            log.warn("Received unknown context command \"{}\", it was probably unregistered without updating the commands", name);
+            event.deferReply(true).queue();
+            Helpers.sendTimedOutMessage(event, event.getHook(), errorMessageFactory, runtimeIntrospection.get(JDACProperty.GLOBAL_REPLY_CONFIG));
+            return null;
+        }
 
         Object target = event.getTarget();
         if (event instanceof UserContextInteractionEvent userEvent) {

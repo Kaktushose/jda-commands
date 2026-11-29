@@ -1,6 +1,7 @@
 package io.github.kaktushose.jdac.message.i18n.internal;
 
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition;
+import io.github.kaktushose.jdac.internal.register.RuntimeCommands;
 import io.github.kaktushose.jdac.message.i18n.I18n;
 import io.github.kaktushose.jdac.message.resolver.MessageResolver;
 import io.github.kaktushose.jdac.property.Definitions;
@@ -22,6 +23,7 @@ import java.util.stream.Collectors;
 import static io.github.kaktushose.jdac.property.JDACProperty.DEFINITIONS;
 import static io.github.kaktushose.jdac.property.JDACProperty.MESSAGE_RESOLVER;
 import static io.github.kaktushose.jdac.property.internal.JDACInternalProperties.BUNDLE_FINDER;
+import static io.github.kaktushose.jdac.property.internal.JDACInternalProperties.RUNTIME_COMMANDS;
 
 @ApiStatus.Internal
 public final class JDACLocalizationFunction implements LocalizationFunction {
@@ -33,6 +35,7 @@ public final class JDACLocalizationFunction implements LocalizationFunction {
         JDACLocalizationFunction func = new JDACLocalizationFunction(
                 ctx.get(BUNDLE_FINDER),
                 ctx.get(DEFINITIONS),
+                ctx.get(RUNTIME_COMMANDS),
                 ctx.get(MESSAGE_RESOLVER)
         );
 
@@ -42,11 +45,13 @@ public final class JDACLocalizationFunction implements LocalizationFunction {
     private final Map<String, Collection<DiscordLocale>> missingLocalizations = new HashMap<>();
     private final BundleFinder bundleFinder;
     private final Definitions definitions;
+    private final RuntimeCommands runtimeCommands;
     private final MessageResolver resolver;
 
-    private JDACLocalizationFunction(BundleFinder bundleFinder, Definitions definitions, MessageResolver resolver) {
+    private JDACLocalizationFunction(BundleFinder bundleFinder, Definitions definitions, RuntimeCommands runtimeCommands, MessageResolver resolver) {
         this.bundleFinder = bundleFinder;
         this.definitions = definitions;
+        this.runtimeCommands = runtimeCommands;
         this.resolver = resolver;
     }
 
@@ -124,6 +129,9 @@ public final class JDACLocalizationFunction implements LocalizationFunction {
             String normalized = def.name().replace(" ", ".");
             return normalized.equals(name);
         });
+        if (found.isEmpty()) {
+            found = runtimeCommand(name);
+        }
 
         if (found.isEmpty()) {
             log.debug("Found no command for name {}, falling back to default bundle.", name);
@@ -140,6 +148,14 @@ public final class JDACLocalizationFunction implements LocalizationFunction {
         }
 
         return Optional.of(found.getFirst());
+    }
+
+    private SequencedCollection<CommandDefinition> runtimeCommand(String name) {
+        List<CommandDefinition> found = runtimeCommands.all().stream()
+                .filter(def -> def.name().replace(" ", ".").equals(name))
+                .toList();
+        boolean sameClass = found.stream().map(def -> def.classDescription().clazz()).distinct().count() == 1;
+        return sameClass ? List.of(found.getFirst()) : found;
     }
 
     private Optional<String> extractCommand(String key) {

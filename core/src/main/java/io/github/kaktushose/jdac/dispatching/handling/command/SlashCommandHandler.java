@@ -9,6 +9,7 @@ import io.github.kaktushose.jdac.dispatching.handling.EventHandler;
 import io.github.kaktushose.jdac.exceptions.InternalException;
 import io.github.kaktushose.jdac.internal.Helpers;
 import io.github.kaktushose.jdac.property.JDACProperty;
+import io.github.kaktushose.jdac.property.internal.JDACInternalProperties;
 import io.github.kaktushose.jdac.property.internal.JDACIntrospectionImpl;
 import io.github.kaktushose.proteus.Proteus;
 import io.github.kaktushose.proteus.conversion.ConversionResult;
@@ -49,9 +50,20 @@ public final class SlashCommandHandler extends EventHandler<SlashCommandInteract
 
     @Override
     @Nullable protected PreparationResult prepare(SlashCommandInteractionEvent event, Runtime runtime) {
-        SlashCommandDefinition command = interactionRegistry.find(SlashCommandDefinition.class, true, it ->
-                it.name().equals(event.getFullCommandName())
-        );
+        String name = event.getFullCommandName();
+        Long guild = event.getGuild() == null ? null : event.getGuild().getIdLong();
+        SlashCommandDefinition command = runtimeIntrospection.get(JDACInternalProperties.RUNTIME_COMMANDS)
+                .find(guild, SlashCommandDefinition.class, it -> it.name().equals(name))
+                .orElseGet(() -> interactionRegistry.find(SlashCommandDefinition.class, it -> it.name().equals(name))
+                        .stream()
+                        .findFirst()
+                        .orElse(null));
+        if (command == null) {
+            log.warn("Received unknown slash command \"{}\", it was probably unregistered without updating the commands", name);
+            event.deferReply(true).queue();
+            Helpers.sendTimedOutMessage(event, event.getHook(), errorMessageFactory, runtimeIntrospection.get(JDACProperty.GLOBAL_REPLY_CONFIG));
+            return null;
+        }
 
         // Scope values needed for user locale in proteus mapper, see type adapter
         return parseArguments(command, event).map(args -> new PreparationResult(command, args)).orElse(null);

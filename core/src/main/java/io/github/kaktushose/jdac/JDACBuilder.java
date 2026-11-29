@@ -23,6 +23,7 @@ import io.github.kaktushose.jdac.exceptions.internal.JDACException;
 import io.github.kaktushose.jdac.internal.Helpers;
 import io.github.kaktushose.jdac.internal.JDAContext;
 import io.github.kaktushose.jdac.internal.logging.JDACLogger;
+import io.github.kaktushose.jdac.internal.register.RuntimeCommands;
 import io.github.kaktushose.jdac.message.emoji.EmojiResolver;
 import io.github.kaktushose.jdac.message.emoji.EmojiSource;
 import io.github.kaktushose.jdac.message.i18n.FluavaLocalizer;
@@ -368,6 +369,7 @@ public class JDACBuilder {
                                 ctx.get(DESCRIPTOR)
                         ))
                         .addFallback(DEFINITIONS, ctx -> ctx.get(INTERACTION_REGISTRY))
+                        .addFallback(RUNTIME_COMMANDS, ctx -> new RuntimeCommands(ctx.get(INTERACTION_REGISTRY)))
                         .addFallback(MIDDLEWARES, _ -> middlewares)
                         .addFallback(TYPE_ADAPTERS, _ -> typeAdapters)
                         .addFallback(LOCALIZATION_FUNCTION, JDACLocalizationFunction.PROVIDER_FUNC);
