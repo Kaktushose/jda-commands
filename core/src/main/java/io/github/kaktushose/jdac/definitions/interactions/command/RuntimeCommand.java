@@ -2,11 +2,7 @@ package io.github.kaktushose.jdac.definitions.interactions.command;
 
 import io.github.kaktushose.jdac.JDACommands;
 import io.github.kaktushose.jdac.annotations.UnstableApi;
-import io.github.kaktushose.jdac.definitions.description.ClassDescription;
-import io.github.kaktushose.jdac.definitions.description.Invoker;
-import io.github.kaktushose.jdac.definitions.description.MethodDescription;
-import io.github.kaktushose.jdac.definitions.description.PackageDescription;
-import io.github.kaktushose.jdac.definitions.description.ParameterDescription;
+import io.github.kaktushose.jdac.definitions.description.*;
 import io.github.kaktushose.jdac.definitions.interactions.AutoCompleteDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition.CommandConfig;
 import io.github.kaktushose.jdac.dispatching.events.Event;
@@ -22,14 +18,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.SequencedCollection;
-import java.util.Set;
+import java.util.*;
 
 import static io.github.kaktushose.jdac.message.placeholder.Entry.entry;
 
@@ -85,9 +74,9 @@ public record RuntimeCommand(
     public SlashCommandDefinition toDefinition(CommandConfig globalConfig, MessageResolver messageResolver) {
         List<ParameterDescription> parameters = new ArrayList<>();
         List<OptionDataDefinition> optionDefinitions = new ArrayList<>();
-        parameters.add(new ParameterDescription(CommandEvent.class, null, "event", List.of()));
+        parameters.add(new ParameterDescription(CommandEvent.class, new Class<?>[0], "event", List.of()));
         for (Option option : options) {
-            ParameterDescription parameter = new ParameterDescription(option.type(), null, option.name(), List.of());
+            ParameterDescription parameter = new ParameterDescription(option.type(), new Class<?>[0], option.name(), List.of());
             Class<?> resolvedType = OptionDataDefinition.resolveType(option.type(), parameter);
             parameters.add(parameter);
             optionDefinitions.add(new OptionDataDefinition(
@@ -104,7 +93,7 @@ public record RuntimeCommand(
         }
         MethodDescription method = method(handler, name, parameters, (instance, arguments) -> {
             List<@Nullable Object> values = new ArrayList<>(arguments);
-            CommandEvent event = (CommandEvent) values.removeFirst();
+            CommandEvent event = (CommandEvent) Objects.requireNonNull(values.removeFirst());
             ((Handler) instance).handle(event, Collections.unmodifiableList(values));
         });
         return new SlashCommandDefinition(
@@ -122,8 +111,8 @@ public record RuntimeCommand(
         MethodDescription method = method(
                 handler,
                 option,
-                List.of(new ParameterDescription(AutoCompleteEvent.class, null, "event", List.of())),
-                (instance, arguments) -> ((AutoCompleteHandler) instance).handle((AutoCompleteEvent) arguments.getFirst())
+                List.of(new ParameterDescription(AutoCompleteEvent.class, new Class<?>[0], "event", List.of())),
+                (instance, arguments) -> ((AutoCompleteHandler) instance).handle((AutoCompleteEvent) Objects.requireNonNull(arguments.getFirst()))
         );
         return new AutoCompleteDefinition(clazz(method), method, Set.of());
     }

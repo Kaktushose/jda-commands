@@ -32,6 +32,7 @@ import net.dv8tion.jda.api.interactions.commands.Command.Choice;
 import net.dv8tion.jda.api.interactions.commands.build.CommandData;
 import net.dv8tion.jda.api.requests.restaction.CommandListUpdateAction;
 import net.dv8tion.jda.api.utils.cache.SnowflakeCacheView;
+import net.dv8tion.jda.api.utils.data.DataArray;
 import net.dv8tion.jda.api.utils.data.DataObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -236,7 +237,11 @@ class RuntimeCommandTest {
 
         jdaCommands.updateGlobalCommands();
 
-        DataObject show = scenario.command("tag").orElseThrow().toData().getArray("options").getObject(0);
+        DataObject show = scenario.command("tag").orElseThrow().toData().getArray("options")
+                .stream(DataArray::getObject)
+                .filter(option -> option.getString("name").equals("show"))
+                .findFirst()
+                .orElseThrow();
         assertEquals("Shows the localized tag", show.getObject("description_localizations").getString(DiscordLocale.ENGLISH_US.getLocale()));
     }
 

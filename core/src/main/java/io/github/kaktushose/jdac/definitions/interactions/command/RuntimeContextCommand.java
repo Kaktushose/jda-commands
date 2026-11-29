@@ -15,9 +15,10 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Objects;
 
 /// Representation of a user or message context command that gets registered at runtime instead of being defined by an
-/// annotated method. Use [#message(String, CommandConfig, Handler)] or [#user(String, CommandConfig, Handler)] to
+/// annotated method. Use [#message(String, CommandConfig, Class)] or [#user(String, CommandConfig, Class)] to
 /// create one.
 ///
 /// ```java
@@ -84,10 +85,10 @@ public record RuntimeContextCommand<T>(
                 handler,
                 name,
                 List.of(
-                        new ParameterDescription(CommandEvent.class, null, "event", List.of()),
-                        new ParameterDescription(target, null, "target", List.of())
+                        new ParameterDescription(CommandEvent.class, new Class<?>[0], "event", List.of()),
+                        new ParameterDescription(target, new Class<?>[0], "target", List.of())
                 ),
-                (instance, arguments) -> ((Handler<T>) instance).handle((CommandEvent) arguments.getFirst(), (T) arguments.getLast())
+                (instance, arguments) -> ((Handler<T>) instance).handle((CommandEvent) Objects.requireNonNull(arguments.getFirst()), (T) Objects.requireNonNull(arguments.getLast()))
         );
         return new ContextCommandDefinition(RuntimeCommand.clazz(method), method, List.of(), name, type, commandConfig);
     }

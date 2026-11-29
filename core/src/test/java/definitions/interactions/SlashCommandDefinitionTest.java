@@ -5,10 +5,10 @@ import io.github.kaktushose.jdac.annotations.interactions.Interaction;
 import io.github.kaktushose.jdac.definitions.description.Descriptor;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionRegistry;
 import io.github.kaktushose.jdac.definitions.interactions.command.SlashCommandDefinition;
-import io.github.kaktushose.jdac.internal.register.RuntimeCommands;
 import io.github.kaktushose.jdac.dispatching.events.ReplyableEvent;
 import io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent;
 import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
+import io.github.kaktushose.jdac.internal.register.RuntimeCommands;
 import io.github.kaktushose.jdac.message.i18n.internal.BundleFinder;
 import io.github.kaktushose.jdac.message.i18n.internal.JDACLocalizationFunction;
 import io.github.kaktushose.jdac.message.resolver.MessageResolver;
@@ -99,7 +99,7 @@ class SlashCommandDefinitionTest {
                 .create(JDACScope.INITIALIZED)
                 .addFallback(JDACInternalProperties.BUNDLE_FINDER, _ -> new BundleFinder(Descriptor.REFLECTIVE))
                 .addFallback(JDACProperty.DEFINITIONS, _ -> new InteractionRegistry(null, null, null))
-                .addFallback(JDACInternalProperties.RUNTIME_COMMANDS, _ -> new RuntimeCommands(new InteractionRegistry(null, null, null)))
+                .addFallback(JDACInternalProperties.RUNTIME_COMMANDS, ctx -> new RuntimeCommands((InteractionRegistry) ctx.get(JDACProperty.DEFINITIONS)))
                 .addFallback(JDACProperty.MESSAGE_RESOLVER, _ -> new MessageResolver(List.of()))
                 .build();
         jdacIntrospection.scoped().run(() -> {

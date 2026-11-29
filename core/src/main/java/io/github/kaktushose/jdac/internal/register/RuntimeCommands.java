@@ -25,7 +25,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
-import java.util.stream.Stream;
 
 import static io.github.kaktushose.jdac.message.placeholder.Entry.entry;
 
@@ -204,10 +203,14 @@ public final class RuntimeCommands {
     /// @param <T>       a subtype of [CommandDefinition]
     /// @return an [Optional] holding the [CommandDefinition] or an empty [Optional] if no command was found
     public <T extends CommandDefinition> Optional<T> find(@Nullable Long guild, Class<T> type, Predicate<T> predicate) {
-        return Stream.of(guild, null)
-                .flatMap(scope -> commands.entrySet().stream()
-                        .filter(entry -> Objects.equals(entry.getKey().guild(), scope))
-                        .flatMap(entry -> entry.getValue().stream()))
+        Optional<T> found = guild == null ? Optional.empty() : search(guild, type, predicate);
+        return found.or(() -> search(null, type, predicate));
+    }
+
+    private <T extends CommandDefinition> Optional<T> search(@Nullable Long guild, Class<T> type, Predicate<T> predicate) {
+        return commands.entrySet().stream()
+                .filter(entry -> Objects.equals(entry.getKey().guild(), guild))
+                .flatMap(entry -> entry.getValue().stream())
                 .filter(type::isInstance)
                 .map(type::cast)
                 .filter(predicate)

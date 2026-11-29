@@ -8,6 +8,7 @@ import io.github.kaktushose.jdac.definitions.interactions.command.SlashCommandDe
 import io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import definitions.TestHelpers;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.InvocationTargetException;
@@ -17,7 +18,6 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 class RuntimeCommandDefinitionTest {
@@ -64,7 +64,7 @@ class RuntimeCommandDefinitionTest {
         private final List<Object> received = new ArrayList<>();
 
         @Override
-        public void handle(CommandEvent event, List<Object> arguments) {
+        public void handle(@NonNull CommandEvent event, @NonNull List<Object> arguments) {
             received.add(event);
             received.addAll(arguments);
         }
@@ -72,7 +72,7 @@ class RuntimeCommandDefinitionTest {
 
     public static class FailingHandler implements RuntimeCommand.Handler {
         @Override
-        public void handle(CommandEvent event, List<Object> arguments) {
+        public void handle(@NonNull CommandEvent event, @NonNull List<Object> arguments) {
             throw new AssertionError("broken");
         }
     }

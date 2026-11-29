@@ -226,7 +226,10 @@ public final class JDACommands {
 
     private void register(String name, List<? extends CommandDefinition> definitions, Set<Long> guilds) {
         introspection.get(JDACInternalProperties.RUNTIME_COMMANDS).add(name, definitions, guilds);
-        log.debug("Registered runtime command(s) {} for guild(s) {}", definitions.stream().map(CommandDefinition::displayName).toList(), guilds.isEmpty() ? "GLOBAL" : guilds);
+        log.debug("Registered runtime command(s) {} for guild(s) {}", definitions.stream().map(CommandDefinition::displayName).toList(),
+                guilds.isEmpty()
+                        ? "GLOBAL"
+                        : guilds);
     }
 
     /// Unregisters a global runtime command. Annotated commands can't be unregistered.
