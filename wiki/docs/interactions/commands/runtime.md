@@ -110,9 +110,9 @@ new RuntimeCommand.Option(Integer.class, "count", "How many", false)
 
 ### Context Commands
 User and message context commands with names only known at runtime are created with
-<RuntimeContextCommand#message(String, CommandConfig, Class)> or <RuntimeContextCommand#user(String, CommandConfig, Class)>.
+<RuntimeContextCommand#message(String, CommandDefinition.CommandConfig, Class)> or <RuntimeContextCommand#user(String, CommandDefinition.CommandConfig, Class)>.
 Their <RuntimeContextCommand.Handler> class receives the target <net.dv8tion.jda.api.entities.Message> or
-<net.dv8tion.jda.api.entities.Member>. Because of the <Member>, user context commands can only be used in guilds.
+<net.dv8tion.jda.api.entities.Member>. Because of the [Member][[net.dv8tion.jda.api.entities.Member]], user context commands can only be used in guilds.
 
 ```java
 @RuntimeInteraction
@@ -130,7 +130,7 @@ jdaCommands.register(Set.of(guild.getIdLong()), RuntimeContextCommand.message("Q
 
 ## Guild Commands
 If you pass guild ids, the command will be registered as a guild command for exactly these guilds. Otherwise, the
-command will be registered as a global command. The <CommandScope> of a <CommandConfig> is ignored for runtime
+command will be registered as a global command. The <CommandScope> of a [CommandConfig][[CommandDefinition.CommandConfig]] is ignored for runtime
 commands.
 
 Guild commands are stored per guild. Thus, each guild can have its own command with the same name. Commands are unregistered by their root name. You can unregister
@@ -142,7 +142,7 @@ Registering and unregistering doesn't update the commands at Discord. Make all y
 <JDACommands#updateGuildCommands(Collection)> or <JDACommands#updateGlobalCommands()>. If you move a command to other
 guilds, you also have to update the guilds it was removed from.
 
-Registering will throw an <InvalidDeclarationException> or a <ConfigurationException> if
+Registering will throw an <InvalidDeclarationException> or a <io.github.kaktushose.jdac.exceptions.ConfigurationException> if
 
 - Discord wouldn't accept the command, for example because of an invalid name or too many options
 - no type adapter exists for one of its option types
