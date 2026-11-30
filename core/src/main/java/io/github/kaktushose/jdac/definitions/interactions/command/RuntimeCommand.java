@@ -5,6 +5,7 @@ import io.github.kaktushose.jdac.annotations.UnstableApi;
 import io.github.kaktushose.jdac.annotations.constraints.Max;
 import io.github.kaktushose.jdac.annotations.constraints.Min;
 import io.github.kaktushose.jdac.definitions.description.*;
+import io.github.kaktushose.jdac.definitions.description.reflective.ReflectiveDescriptor;
 import io.github.kaktushose.jdac.definitions.interactions.AutoCompleteDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition.CommandConfig;
 import io.github.kaktushose.jdac.dispatching.events.Event;
@@ -170,14 +171,15 @@ public record RuntimeCommand(
         void invoke(Object instance, SequencedCollection<@Nullable Object> arguments) throws Exception;
     }
 
-    /// Describes the class of the given method, holding only this method.
+    /// Describes the class of the given method with the annotations of the class and its package, holding only this
+    /// method.
     ///
     /// @param method the [MethodDescription]
     /// @return the [ClassDescription]
     static ClassDescription clazz(MethodDescription method) {
-        Class<?> owner = method.declaringClass();
+        ClassDescription owner = new ReflectiveDescriptor().describe(method.declaringClass());
         return new ClassDescription(
-                owner, owner.getSimpleName(), new PackageDescription(owner.getPackageName(), List.of()), List.of(), List.of(method)
+                owner.clazz(), owner.name(), owner.packageDescription(), owner.annotations(), List.of(method)
         );
     }
 

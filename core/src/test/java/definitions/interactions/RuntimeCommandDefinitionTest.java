@@ -1,12 +1,15 @@
 package definitions.interactions;
 
 import io.github.kaktushose.jdac.annotations.interactions.CommandScope;
+import io.github.kaktushose.jdac.annotations.interactions.ReplyConfig;
+import io.github.kaktushose.jdac.definitions.interactions.InteractionDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition.CommandConfig;
 import io.github.kaktushose.jdac.definitions.interactions.command.OptionDataDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.command.RuntimeCommand;
 import io.github.kaktushose.jdac.definitions.interactions.command.SlashCommandDefinition;
 import io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent;
 import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
+import io.github.kaktushose.jdac.internal.Helpers;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.OptionData;
 import definitions.TestHelpers;
@@ -19,6 +22,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 class RuntimeCommandDefinitionTest {
@@ -71,6 +75,13 @@ class RuntimeCommandDefinitionTest {
     }
 
     @Test
+    void handler_withReplyConfig_shouldUseHandlerReplyConfig() {
+        SlashCommandDefinition definition = definition(EphemeralHandler.class);
+
+        assertTrue(Helpers.replyConfig(definition, new InteractionDefinition.ReplyConfig()).ephemeral());
+    }
+
+    @Test
     void invoker_withArguments_shouldPassEventAndArgumentsToHandler() throws Exception {
         CommandEvent event = mock(CommandEvent.class);
         RecordingHandler handler = new RecordingHandler();
@@ -103,5 +114,11 @@ class RuntimeCommandDefinitionTest {
         public void handle(CommandEvent event, List<Object> arguments) {
             throw new AssertionError("broken");
         }
+    }
+
+    @ReplyConfig(ephemeral = true)
+    public static class EphemeralHandler implements RuntimeCommand.Handler {
+        @Override
+        public void handle(CommandEvent event, List<Object> arguments) {}
     }
 }
