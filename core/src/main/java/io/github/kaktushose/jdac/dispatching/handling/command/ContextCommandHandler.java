@@ -1,14 +1,13 @@
 package io.github.kaktushose.jdac.dispatching.handling.command;
 
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition;
-import io.github.kaktushose.jdac.definitions.interactions.command.ContextCommandDefinition;
+import io.github.kaktushose.jdac.definitions.interactions.command.CommandEntry;
 import io.github.kaktushose.jdac.dispatching.Runtime;
 import io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent;
 import io.github.kaktushose.jdac.dispatching.handling.EventHandler;
 import io.github.kaktushose.jdac.exceptions.InternalException;
 import io.github.kaktushose.jdac.internal.Helpers;
 import io.github.kaktushose.jdac.property.JDACProperty;
-import io.github.kaktushose.jdac.property.internal.JDACInternalProperties;
 import io.github.kaktushose.jdac.property.internal.JDACIntrospectionImpl;
 import net.dv8tion.jda.api.events.interaction.command.GenericContextInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.UserContextInteractionEvent;
@@ -28,12 +27,9 @@ public final class ContextCommandHandler extends EventHandler<GenericContextInte
     @Nullable protected PreparationResult prepare(GenericContextInteractionEvent<?> event, Runtime runtime) {
         String name = event.getFullCommandName();
         Long guild = event.getGuild() == null ? null : event.getGuild().getIdLong();
-        CommandDefinition command = runtimeIntrospection.get(JDACInternalProperties.RUNTIME_COMMANDS)
-                .find(guild, ContextCommandDefinition.class, it -> named(it, name) && it.commandType() == event.getCommandType())
-                .orElseGet(() -> interactionRegistry.find(ContextCommandDefinition.class, it -> named(it, name) && it.commandType() == event.getCommandType())
-                        .stream()
-                        .findFirst()
-                        .orElse(null));
+        CommandDefinition command = commandRegistry.find(guild, event.getCommandType(), name)
+                .map(CommandEntry::definition)
+                .orElse(null);
         if (command == null) {
             log.warn("Received unknown context command \"{}\", it was probably unregistered without updating the commands", name);
             event.deferReply(true).queue();

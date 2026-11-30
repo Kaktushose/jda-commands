@@ -1,9 +1,11 @@
 package io.github.kaktushose.jdac.internal.register;
 
-import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition;
+import io.github.kaktushose.jdac.definitions.interactions.command.CommandEntry;
 import io.github.kaktushose.jdac.definitions.interactions.command.SlashCommandDefinition;
+import io.github.kaktushose.jdac.definitions.interactions.command.SlashSignature;
 import io.github.kaktushose.jdac.exceptions.ConfigurationException;
 import io.github.kaktushose.jdac.exceptions.InternalException;
+import io.github.kaktushose.jdac.internal.Helpers;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.interactions.IntegrationType;
 import net.dv8tion.jda.api.interactions.InteractionContextType;
@@ -14,6 +16,7 @@ import net.dv8tion.jda.api.interactions.commands.build.SubcommandData;
 import net.dv8tion.jda.api.interactions.commands.build.SubcommandGroupData;
 import net.dv8tion.jda.api.interactions.commands.localization.LocalizationFunction;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -25,15 +28,15 @@ import static io.github.kaktushose.jdac.message.placeholder.Entry.entry;
 @ApiStatus.Internal
 public record TreeNode(
         String name,
-        SlashCommandDefinition command,
+        @Nullable CommandEntry command,
         List<TreeNode> children
 ) implements Iterable<TreeNode> {
 
     /// Constructs a new TreeNode.
     ///
     /// @param name    the name of the command
-    /// @param command the [SlashCommandDefinition]
-    public TreeNode(String name, SlashCommandDefinition command) {
+    /// @param command the [CommandEntry] of the slash command or `null` for a group node
+    public TreeNode(String name, @Nullable CommandEntry command) {
         this(name, command, new ArrayList<>());
     }
 
@@ -41,15 +44,15 @@ public record TreeNode(
     /// given labels.
     ///
     /// @param labels  an Array of all labels, can be empty
-    /// @param command the [SlashCommandDefinition] to add
+    /// @param command the [CommandEntry] of the slash command to add
     /// @implNote Traverses the tree based on the given labels. If more than one label is passed, creates a group note
     /// with label[0] as the name and passes the remaining label[1,2] to that note. This process is repeated until only
     /// one label is passed which will be added as a leaf node.
     ///
     /// This guarantees to create a [CommandTree] that respects Subcommands and SubcommandGroups.
-    public void addChild(String[] labels, SlashCommandDefinition command) {
+    public void addChild(String[] labels, CommandEntry command) {
         if (labels.length == 0) {
-            throw new InternalException("wrong-labels", entry("command", command.displayName()), entry("labelCount", 0));
+            throw new InternalException("wrong-labels", entry("command", command.name()), entry("labelCount", 0));
         }
 
         String rootLabel = labels[0];
@@ -63,7 +66,7 @@ public record TreeNode(
         }
         // framework error, SlashCommandDefinition should have prevented this
         if (labels.length > 3) {
-            throw new InternalException("wrong-labels", entry("command", command.displayName()), entry("labelCount", 0));
+            throw new InternalException("wrong-labels", entry("command", command.name()), entry("labelCount", 0));
         }
         // get or create node for current label
         TreeNode child = getChild(rootLabel).orElseGet(() -> {
@@ -75,7 +78,7 @@ public record TreeNode(
         child.addChild(Arrays.copyOfRange(labels, 1, labels.length), command);
     }
 
-    private boolean checkDuplicate(String label, CommandDefinition command) {
+    private boolean checkDuplicate(String label, CommandEntry command) {
         var child = getChild(label);
         if (child.isEmpty()) {
             return false;
@@ -85,9 +88,20 @@ public record TreeNode(
         throw new ConfigurationException(
                 "duplicate-commands",
                 entry("display", command.displayName()),
-                entry("command", "%s.%s".formatted(command.classDescription().name(), command.methodDescription().name())),
-                entry("command", "%s.%s".formatted(duplicate.classDescription().name(), duplicate.methodDescription().name()))
+                entry("command", methodName(command)),
+                entry("duplicate", duplicate == null ? label : methodName(duplicate))
         );
+    }
+
+    private static String methodName(CommandEntry command) {
+        return Helpers.methodName(command.definition().classDescription(), command.definition().methodDescription());
+    }
+
+    private static SlashCommandDefinition definition(@Nullable CommandEntry command) {
+        if (command == null || !(command.definition() instanceof SlashCommandDefinition definition)) {
+            throw new InternalException("subcommand-with-children");
+        }
+        return definition;
     }
 
     /// Gets a child [TreeNode] based on its name.
@@ -109,7 +123,8 @@ public record TreeNode(
             return root;
         }
 
-        return (command.toJDAEntity());
+        CommandEntry entry = Objects.requireNonNull(command);
+        return definition(entry).toJDAEntity(new SlashSignature(entry.name(), entry.description()));
     }
 
     /// Transforms this TreeNode into [SubcommandGroupData] if it has children, else transforms it directly to [SubcommandData].
@@ -120,13 +135,13 @@ public record TreeNode(
         if (!children.isEmpty()) {
             SubcommandGroupData group = new SubcommandGroupData(name, "empty description");
             children.forEach(child -> {
-                combine(root, child.command());
+                combine(root, definition(child.command()));
                 child.addSubcommandData(group);
             });
             root.addSubcommandGroups(group);
         } else {
-            combine(root, command);
-            root.addSubcommands(command.toSubcommandData(name, Objects.requireNonNull(command.signature()).description()));
+            combine(root, definition(command));
+            root.addSubcommands(definition(command).toSubcommandData(name, Objects.requireNonNull(command).description()));
         }
     }
 
@@ -135,7 +150,7 @@ public record TreeNode(
         if (!children.isEmpty()) {
             throw new InternalException("subcommand-with-children");
         }
-        group.addSubcommands(command.toSubcommandData(name, Objects.requireNonNull(command.signature()).description()));
+        group.addSubcommands(definition(command).toSubcommandData(name, Objects.requireNonNull(command).description()));
     }
 
     /// Combines the settings of the given [SlashCommandData] and the given [SlashCommandDefinition].

@@ -7,8 +7,10 @@ import io.github.kaktushose.jdac.annotations.interactions.Interaction;
 import io.github.kaktushose.jdac.annotations.interactions.RuntimeInteraction;
 import io.github.kaktushose.jdac.annotations.interactions.StringMenu;
 import io.github.kaktushose.jdac.definitions.description.ClassFinder;
+import io.github.kaktushose.jdac.definitions.interactions.CommandRegistry;
 import io.github.kaktushose.jdac.definitions.interactions.CustomId;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition;
+import io.github.kaktushose.jdac.definitions.interactions.command.CommandEntry;
 import io.github.kaktushose.jdac.definitions.interactions.command.RuntimeCommand;
 import io.github.kaktushose.jdac.definitions.interactions.command.RuntimeContextCommand;
 import io.github.kaktushose.jdac.definitions.interactions.component.ButtonDefinition;
@@ -24,6 +26,7 @@ import io.github.kaktushose.jdac.exceptions.internal.JDACException;
 import io.github.kaktushose.jdac.internal.JDAContext;
 import io.github.kaktushose.jdac.internal.logging.JDACLogger;
 import io.github.kaktushose.jdac.internal.register.CommandUpdater;
+import io.github.kaktushose.jdac.internal.register.RuntimeCommands;
 import io.github.kaktushose.jdac.property.JDACIntrospection;
 import io.github.kaktushose.jdac.property.JDACProperty;
 import io.github.kaktushose.jdac.property.JDACScope;
@@ -55,6 +58,7 @@ public final class JDACommands {
     private final JDAEventListener jdaEventListener;
     private final CommandUpdater updater;
     private final JDACIntrospectionImpl introspection;
+    private final RuntimeCommands runtimeCommands;
 
     JDACommands(JDACIntrospectionImpl.Builder builder) {
         this.introspection = builder
@@ -68,10 +72,10 @@ public final class JDACommands {
         this.updater = new CommandUpdater(
                 jdaContext,
                 introspection.get(JDACProperty.GUILD_SCOPE_PROVIDER),
-                introspection.get(JDACInternalProperties.INTERACTION_REGISTRY),
-                introspection.get(LOCALIZE_COMMANDS) ? introspection.get(LOCALIZATION_FUNCTION) : (_) -> Map.of(),
-                introspection.get(JDACInternalProperties.RUNTIME_COMMANDS)
+                introspection.get(JDACProperty.COMMAND_REGISTRY),
+                introspection.get(LOCALIZE_COMMANDS) ? introspection.get(LOCALIZATION_FUNCTION) : (_) -> Map.of()
         );
+        this.runtimeCommands = new RuntimeCommands(introspection.get(JDACInternalProperties.INTERACTION_REGISTRY));
 
         this.jdaEventListener = new JDAEventListener();
     }
@@ -121,6 +125,7 @@ public final class JDACommands {
             ClassFinder classFinder = introspection.get(JDACProperty.MERGED_CLASS_FINDER);
 
             introspection.get(JDACInternalProperties.INTERACTION_REGISTRY).index(classFinder.search(Interaction.class), introspection.get(JDACProperty.GLOBAL_COMMAND_CONFIG));
+            commands().index();
             updater.updateAllCommands();
 
             introspection.get(JDACInternalProperties.JDA_CONTEXT).performTask(it -> it.addEventListener(jdaEventListener), false);
@@ -206,8 +211,7 @@ public final class JDACommands {
     }
 
     private void registerComponents(Class<?> handler) {
-        introspection.get(JDACInternalProperties.RUNTIME_COMMANDS)
-                .components(handler, introspection.get(JDACProperty.GLOBAL_COMMAND_CONFIG));
+        runtimeCommands.components(handler, introspection.get(JDACProperty.GLOBAL_COMMAND_CONFIG));
     }
 
     /// Registers a runtime command that is defined by a class annotated with [RuntimeInteraction]. Its methods are
@@ -232,13 +236,13 @@ public final class JDACommands {
     ///                                     is already registered for one of the guilds or in the other [CommandScope]
     @UnstableApi
     public void register(Class<?> controller, String name, String description, Set<Long> guilds) {
-        var definitions = introspection.get(JDACInternalProperties.RUNTIME_COMMANDS)
+        var definitions = runtimeCommands
                 .definitions(controller, name, description, introspection.get(JDACProperty.GLOBAL_COMMAND_CONFIG));
         register(name, definitions, guilds);
     }
 
     private void register(String name, List<? extends CommandDefinition> definitions, Set<Long> guilds) {
-        introspection.get(JDACInternalProperties.RUNTIME_COMMANDS).add(name, definitions, guilds);
+        commands().add(name, definitions.stream().map(CommandEntry::of).toList(), guilds);
         log.debug("Registered runtime command(s) {} for guild(s) {}", definitions.stream().map(CommandDefinition::displayName).toList(),
                 guilds.isEmpty()
                         ? "GLOBAL"
@@ -253,7 +257,7 @@ public final class JDACommands {
     /// @return `true` if a global runtime command with the given name was registered
     @UnstableApi
     public boolean unregister(String name) {
-        return introspection.get(JDACInternalProperties.RUNTIME_COMMANDS).remove(null, name);
+        return commands().remove(null, name);
     }
 
     /// Unregisters a runtime command for the given guild. The command stays registered for its other guilds.
@@ -266,7 +270,15 @@ public final class JDACommands {
     /// @return `true` if a runtime command with the given name was registered for the guild
     @UnstableApi
     public boolean unregister(long guildId, String name) {
-        return introspection.get(JDACInternalProperties.RUNTIME_COMMANDS).remove(guildId, name);
+        return commands().remove(guildId, name);
+    }
+
+    /// Gets the [CommandRegistry] mapping the commands known to Discord to their definitions.
+    ///
+    /// @return the [CommandRegistry]
+    @UnstableApi
+    public CommandRegistry commands() {
+        return introspection.get(JDACProperty.COMMAND_REGISTRY);
     }
 
     /// Updates all slash commands that are registered with [CommandScope#GLOBAL].

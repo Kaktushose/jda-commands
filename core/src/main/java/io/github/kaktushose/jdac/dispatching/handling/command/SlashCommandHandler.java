@@ -9,7 +9,6 @@ import io.github.kaktushose.jdac.dispatching.handling.EventHandler;
 import io.github.kaktushose.jdac.exceptions.InternalException;
 import io.github.kaktushose.jdac.internal.Helpers;
 import io.github.kaktushose.jdac.property.JDACProperty;
-import io.github.kaktushose.jdac.property.internal.JDACInternalProperties;
 import io.github.kaktushose.jdac.property.internal.JDACIntrospectionImpl;
 import io.github.kaktushose.proteus.Proteus;
 import io.github.kaktushose.proteus.conversion.ConversionResult;
@@ -17,6 +16,7 @@ import io.github.kaktushose.proteus.type.Type;
 import net.dv8tion.jda.api.entities.*;
 import net.dv8tion.jda.api.entities.channel.unions.GuildChannelUnion;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import org.jetbrains.annotations.ApiStatus;
@@ -52,12 +52,9 @@ public final class SlashCommandHandler extends EventHandler<SlashCommandInteract
     @Nullable protected PreparationResult prepare(SlashCommandInteractionEvent event, Runtime runtime) {
         String name = event.getFullCommandName();
         Long guild = event.getGuild() == null ? null : event.getGuild().getIdLong();
-        SlashCommandDefinition command = runtimeIntrospection.get(JDACInternalProperties.RUNTIME_COMMANDS)
-                .find(guild, SlashCommandDefinition.class, it -> named(it, name))
-                .orElseGet(() -> interactionRegistry.find(SlashCommandDefinition.class, it -> named(it, name))
-                        .stream()
-                        .findFirst()
-                        .orElse(null));
+        SlashCommandDefinition command = commandRegistry.find(guild, Command.Type.SLASH, name)
+                .map(entry -> (SlashCommandDefinition) entry.definition())
+                .orElse(null);
         if (command == null) {
             log.warn("Received unknown slash command \"{}\", it was probably unregistered without updating the commands", name);
             event.deferReply(true).queue();

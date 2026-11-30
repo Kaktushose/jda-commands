@@ -2,6 +2,7 @@ package io.github.kaktushose.jdac;
 
 import io.github.kaktushose.jdac.definitions.description.ClassFinder;
 import io.github.kaktushose.jdac.definitions.description.Descriptor;
+import io.github.kaktushose.jdac.definitions.interactions.CommandRegistry;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionDefinition.ReplyConfig;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionRegistry;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition.CommandConfig;
@@ -23,7 +24,6 @@ import io.github.kaktushose.jdac.exceptions.internal.JDACException;
 import io.github.kaktushose.jdac.internal.Helpers;
 import io.github.kaktushose.jdac.internal.JDAContext;
 import io.github.kaktushose.jdac.internal.logging.JDACLogger;
-import io.github.kaktushose.jdac.internal.register.RuntimeCommands;
 import io.github.kaktushose.jdac.message.emoji.EmojiResolver;
 import io.github.kaktushose.jdac.message.emoji.EmojiSource;
 import io.github.kaktushose.jdac.message.i18n.FluavaLocalizer;
@@ -369,7 +369,7 @@ public class JDACBuilder {
                                 ctx.get(DESCRIPTOR)
                         ))
                         .addFallback(DEFINITIONS, ctx -> ctx.get(INTERACTION_REGISTRY))
-                        .addFallback(RUNTIME_COMMANDS, ctx -> new RuntimeCommands(ctx.get(INTERACTION_REGISTRY)))
+                        .addFallback(COMMAND_REGISTRY, ctx -> new CommandRegistry(ctx.get(INTERACTION_REGISTRY)))
                         .addFallback(MIDDLEWARES, _ -> middlewares)
                         .addFallback(TYPE_ADAPTERS, _ -> typeAdapters)
                         .addFallback(LOCALIZATION_FUNCTION, JDACLocalizationFunction.PROVIDER_FUNC);

@@ -4,6 +4,7 @@ import io.github.kaktushose.jdac.JDACBuilder;
 import io.github.kaktushose.jdac.JDACommands;
 import io.github.kaktushose.jdac.definitions.description.ClassFinder;
 import io.github.kaktushose.jdac.definitions.description.Descriptor;
+import io.github.kaktushose.jdac.definitions.interactions.CommandRegistry;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition;
 import io.github.kaktushose.jdac.dispatching.adapter.AdapterType;
@@ -263,6 +264,12 @@ public interface JDACProperty<T> extends SpecificProperty<T> {
     @PropertyInformation(scope = JDACScope.INITIALIZED, source = Property.Source.PROVIDED)
     JDACProperty<Definitions> DEFINITIONS =
             new JDACSingletonProperty<>("DEFINITIONS", Property.Source.PROVIDED, JDACScope.INITIALIZED, Definitions.class);
+
+    /// The [CommandRegistry] mapping the commands known to Discord to their definitions. Commands can be registered and
+    /// unregistered with it at runtime.
+    @PropertyInformation(scope = JDACScope.INITIALIZED, source = Property.Source.PROVIDED)
+    JDACProperty<CommandRegistry> COMMAND_REGISTRY =
+            new JDACSingletonProperty<>("COMMAND_REGISTRY", Property.Source.PROVIDED, JDACScope.INITIALIZED, CommandRegistry.class);
 
     /// The [LocalizationFunction] backed by [MessageResolver] used to localize/resolve commands and descriptions.
     ///

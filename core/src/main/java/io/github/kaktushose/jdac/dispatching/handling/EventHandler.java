@@ -1,9 +1,9 @@
 package io.github.kaktushose.jdac.dispatching.handling;
 
+import io.github.kaktushose.jdac.definitions.interactions.CommandRegistry;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionDefinition.ReplyConfig;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionRegistry;
-import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition;
 import io.github.kaktushose.jdac.dispatching.Runtime;
 import io.github.kaktushose.jdac.dispatching.context.InvocationContext;
 import io.github.kaktushose.jdac.dispatching.handling.command.ContextCommandHandler;
@@ -55,12 +55,14 @@ public abstract sealed class EventHandler<T extends GenericInteractionCreateEven
 
     protected final JDACIntrospectionImpl runtimeIntrospection;
     protected final InteractionRegistry interactionRegistry;
+    protected final CommandRegistry commandRegistry;
     protected final ErrorMessageFactory errorMessageFactory;
 
     public EventHandler(JDACIntrospectionImpl runtimeIntrospection) {
         this.runtimeIntrospection = runtimeIntrospection;
 
         this.interactionRegistry = runtimeIntrospection.get(JDACInternalProperties.INTERACTION_REGISTRY);
+        this.commandRegistry = runtimeIntrospection.get(JDACProperty.COMMAND_REGISTRY);
         this.errorMessageFactory = runtimeIntrospection.get(JDACProperty.ERROR_MESSAGE_FACTORY);
     }
 
@@ -168,15 +170,6 @@ public abstract sealed class EventHandler<T extends GenericInteractionCreateEven
             )
             ).reply(errorMessageFactory.getInteractionExecutionFailedMessage(invocation, original));
         }
-    }
-
-    /// Whether the given [CommandDefinition] has a signature with the given name.
-    ///
-    /// @param definition the [CommandDefinition] to check
-    /// @param name       the full name of the command
-    /// @return `true` if the names match
-    protected static boolean named(CommandDefinition definition, String name) {
-        return definition.signature() != null && definition.signature().name().equals(name);
     }
 
     public record PreparationResult(

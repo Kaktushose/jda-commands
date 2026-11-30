@@ -6,7 +6,6 @@ import io.github.kaktushose.jdac.dispatching.adapter.internal.TypeAdapters;
 import io.github.kaktushose.jdac.dispatching.middleware.internal.Middlewares;
 import io.github.kaktushose.jdac.embeds.internal.Embeds;
 import io.github.kaktushose.jdac.internal.JDAContext;
-import io.github.kaktushose.jdac.internal.register.RuntimeCommands;
 import io.github.kaktushose.jdac.message.i18n.internal.BundleFinder;
 import io.github.kaktushose.jdac.property.JDACProperty;
 import io.github.kaktushose.jdac.property.JDACScope;
@@ -27,8 +26,6 @@ public interface JDACInternalProperties {
     JDACProperty<TypeAdapters> TYPE_ADAPTERS = new JDACSingletonProperty<>("TYPE_ADAPTERS", Property.Source.PROVIDED, JDACScope.INITIALIZED, TypeAdapters.class);
 
     JDACProperty<InteractionRegistry> INTERACTION_REGISTRY = new JDACSingletonProperty<>("INTERACTION_REGISTRY", Property.Source.PROVIDED, JDACScope.INITIALIZED, InteractionRegistry.class);
-
-    JDACProperty<RuntimeCommands> RUNTIME_COMMANDS = new JDACSingletonProperty<>("RUNTIME_COMMANDS", Property.Source.PROVIDED, JDACScope.INITIALIZED, RuntimeCommands.class);
 
     JDACProperty<Runtime> RUNTIME = new JDACSingletonProperty<>("RUNTIME", Property.Source.PROVIDED, JDACScope.RUNTIME, Runtime.class);
 

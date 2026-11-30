@@ -202,6 +202,24 @@ class RuntimeCommandTest {
     }
 
     @Test
+    void registryTest() {
+        jdaCommands.register(Set.of(10L, 11L), command("install", OkHandler.class));
+
+        assertTrue(jdaCommands.commands().isTaken(10L, "install"));
+        assertFalse(jdaCommands.commands().isTaken(12L, "install"));
+        assertFalse(jdaCommands.commands().isTaken(null, "install"));
+        assertTrue(jdaCommands.commands().isTaken(null, "group"));
+        assertEquals(1, jdaCommands.commands().entries().stream().filter(entry -> entry.name().equals("install")).count());
+        assertEquals(OkHandler.class, jdaCommands.commands()
+                .find(10L, net.dv8tion.jda.api.interactions.commands.Command.Type.SLASH, "install")
+                .orElseThrow()
+                .definition()
+                .classDescription()
+                .clazz());
+        assertTrue(jdaCommands.commands().find(12L, net.dv8tion.jda.api.interactions.commands.Command.Type.SLASH, "install").isEmpty());
+    }
+
+    @Test
     void controllerTest() {
         jdaCommands.register(TagController.class, "tag", "Shows the tag", Set.of());
 
