@@ -82,6 +82,24 @@ public final class RuntimeCommands {
         return commands;
     }
 
+    /// Registers the components and modals of the given handler class of a
+    /// [io.github.kaktushose.jdac.definitions.interactions.command.RuntimeCommand] or a
+    /// [io.github.kaktushose.jdac.definitions.interactions.command.RuntimeContextCommand], once, when the class is
+    /// used for the first time.
+    ///
+    /// @param handler      the handler class
+    /// @param globalConfig the global [CommandConfig]
+    /// @throws InvalidDeclarationException if a component or modal method is declared incorrectly
+    public synchronized void components(Class<?> handler, CommandConfig globalConfig) {
+        if (indexedControllers.contains(handler)) {
+            return;
+        }
+        registry.build(registry.descriptor().describe(handler), globalConfig).stream()
+                .filter(it -> !(it instanceof CommandDefinition))
+                .forEach(registry.definitions()::add);
+        indexedControllers.add(handler);
+    }
+
     private static SlashCommandDefinition slash(SlashCommandDefinition built, String name, String description) {
         return new SlashCommandDefinition(
                 built.classDescription(),

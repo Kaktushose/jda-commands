@@ -152,7 +152,8 @@ public final class JDACommands {
     }
 
     /// Registers a runtime command that consists of the given [RuntimeCommand]s. The commands must share the same root
-    /// name and can be executed right after registration.
+    /// name and can be executed right after registration. The components and modals of the handler classes get
+    /// registered once, when a handler class is registered for the first time.
     ///
     /// The command gets registered as a guild command for the given guilds or as a global command if no guilds are
     /// given. Each guild can have its own command with the same name.
@@ -163,7 +164,8 @@ public final class JDACommands {
     /// @param guilds   the ids of the guilds to register the command for or an empty [Set] for a global command
     /// @param commands the [RuntimeCommand]s to register
     /// @throws InvalidDeclarationException if the commands don't share the same root name, if an option type doesn't
-    ///                                     support its minimum or maximum or if Discord doesn't accept them
+    ///                                     support its minimum or maximum, if a component or modal method of a handler
+    ///                                     class is declared incorrectly or if Discord doesn't accept them
     /// @throws ConfigurationException      if no type adapter exists for one of the option types, if an annotated slash
     ///                                     command with the same name exists or if a runtime command with the same name
     ///                                     is already registered for one of the guilds or in the other [CommandScope]
@@ -176,10 +178,12 @@ public final class JDACommands {
                         introspection.get(JDACInternalProperties.INTERACTION_REGISTRY).validators()
                 ))
                 .toList();
+        Arrays.stream(commands).map(RuntimeCommand::handler).distinct().forEach(this::registerComponents);
         register(definitions.getFirst().name().split(" ")[0], definitions, guilds);
     }
 
-    /// Registers a [RuntimeContextCommand]. The command can be executed right after registration.
+    /// Registers a [RuntimeContextCommand]. The command can be executed right after registration. The components and
+    /// modals of the handler class get registered once, when the handler class is registered for the first time.
     ///
     /// The command gets registered as a guild command for the given guilds or as a global command if no guilds are
     /// given. Each guild can have its own command with the same name.
@@ -189,13 +193,21 @@ public final class JDACommands {
     ///
     /// @param guilds  the ids of the guilds to register the command for or an empty [Set] for a global command
     /// @param command the [RuntimeContextCommand] to register
-    /// @throws InvalidDeclarationException if Discord doesn't accept the command or if a user context command can be
-    ///                                     used outside of guilds
+    /// @throws InvalidDeclarationException if Discord doesn't accept the command, if a user context command can be
+    ///                                     used outside of guilds or if a component or modal method of the handler
+    ///                                     class is declared incorrectly
     /// @throws ConfigurationException      if an annotated context command or a runtime command with the same name is
     ///                                     already registered for one of the guilds or in the other [CommandScope]
     @UnstableApi
     public void register(Set<Long> guilds, RuntimeContextCommand<?> command) {
-        register(command.name(), List.of(command.toDefinition(introspection.get(JDACProperty.GLOBAL_COMMAND_CONFIG))), guilds);
+        var definition = command.toDefinition(introspection.get(JDACProperty.GLOBAL_COMMAND_CONFIG));
+        registerComponents(command.handler());
+        register(command.name(), List.of(definition), guilds);
+    }
+
+    private void registerComponents(Class<?> handler) {
+        introspection.get(JDACInternalProperties.RUNTIME_COMMANDS)
+                .components(handler, introspection.get(JDACProperty.GLOBAL_COMMAND_CONFIG));
     }
 
     /// Registers a runtime command that is defined by a class annotated with [RuntimeInteraction]. Its methods are

@@ -283,6 +283,24 @@ class RuntimeCommandTest {
     }
 
     @Test
+    void handlerComponentTest() {
+        jdaCommands.register(Set.of(), command("install", ConfirmHandler.class));
+
+        MessageEventReply reply = scenario.slash("install").invoke();
+
+        assertEquals("confirmed", reply.button(ConfirmHandler.class, "onConfirm").invoke().content());
+    }
+
+    @Test
+    void contextHandlerComponentTest() {
+        jdaCommands.register(Set.of(), RuntimeContextCommand.message("Quote", null, ConfirmQuoteHandler.class));
+
+        MessageEventReply reply = scenario.context("Quote", mock(Message.class)).invoke();
+
+        assertEquals("confirmed", reply.button(ConfirmQuoteHandler.class, "onConfirm").invoke().content());
+    }
+
+    @Test
     void guildCommandUpdateTest() {
         CommandConfig global = CommandConfig.of(config -> config.scope(CommandScope.GLOBAL));
         jdaCommands.register(Set.of(10L), new RuntimeCommand("install", "Install the plugin", List.of(), global, OkHandler.class));
@@ -360,6 +378,30 @@ class RuntimeCommandTest {
         @Override
         public void handle(CommandEvent event, List<Object> arguments) {
             event.reply(event.jdaEvent().getFullCommandName());
+        }
+    }
+
+    public static class ConfirmHandler implements Handler {
+        @Override
+        public void handle(CommandEvent event, List<Object> arguments) {
+            event.with().components("onConfirm").reply("confirm?");
+        }
+
+        @Button("Confirm")
+        public void onConfirm(ComponentEvent event) {
+            event.reply("confirmed");
+        }
+    }
+
+    public static class ConfirmQuoteHandler implements RuntimeContextCommand.Handler<Message> {
+        @Override
+        public void handle(CommandEvent event, Message message) {
+            event.with().components("onConfirm").reply("confirm?");
+        }
+
+        @Button("Confirm")
+        public void onConfirm(ComponentEvent event) {
+            event.reply("confirmed");
         }
     }
 

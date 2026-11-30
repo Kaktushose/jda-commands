@@ -62,6 +62,9 @@ Just like interaction controllers, the handler gets instantiated by the <Instant
 <io.github.kaktushose.jdac.annotations.interactions.RuntimeInteraction> to get one instance per
 [Runtime](../overview.md#runtime-scoped-instances).
 
+The handler can declare components and modals like an interaction controller. They get registered when the handler is
+registered for the first time.
+
 The name of a <RuntimeCommand> can define sub commands and sub command groups, just like the name of an annotated
 command. All <RuntimeCommand>s registered together must share the same root name.
 
