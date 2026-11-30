@@ -90,7 +90,7 @@ public record RuntimeContextCommand<T>(
                 ),
                 (instance, arguments) -> ((Handler<T>) instance).handle((CommandEvent) Objects.requireNonNull(arguments.getFirst()), (T) Objects.requireNonNull(arguments.getLast()))
         );
-        return new ContextCommandDefinition(RuntimeCommand.clazz(method), method, List.of(), name, type, commandConfig);
+        return new ContextCommandDefinition(RuntimeCommand.clazz(method), method, List.of(), new ContextSignature(name), type, commandConfig);
     }
 
     /// Handles the execution of a [RuntimeContextCommand].

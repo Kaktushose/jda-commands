@@ -70,7 +70,8 @@ public record InteractionRegistry(
                 .map(AutoCompleteDefinition::rules)
                 .flatMap(Collection::stream)
                 .filter(rule -> commandDefinitions.stream().noneMatch(command ->
-                        command.name().startsWith(rule.command()) || command.methodDescription().name().equals(rule.command()))
+                        (command.signature() != null && command.signature().name().startsWith(rule.command()))
+                                || command.methodDescription().name().equals(rule.command()))
                 ).forEach(s -> log.warn("No slash commands found matching {}", s));
 
         log.debug("Successfully registered {} interaction controller(s) with a total of {} interaction(s)!",

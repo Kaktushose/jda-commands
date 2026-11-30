@@ -53,8 +53,8 @@ public final class SlashCommandHandler extends EventHandler<SlashCommandInteract
         String name = event.getFullCommandName();
         Long guild = event.getGuild() == null ? null : event.getGuild().getIdLong();
         SlashCommandDefinition command = runtimeIntrospection.get(JDACInternalProperties.RUNTIME_COMMANDS)
-                .find(guild, SlashCommandDefinition.class, it -> it.name().equals(name))
-                .orElseGet(() -> interactionRegistry.find(SlashCommandDefinition.class, it -> it.name().equals(name))
+                .find(guild, SlashCommandDefinition.class, it -> named(it, name))
+                .orElseGet(() -> interactionRegistry.find(SlashCommandDefinition.class, it -> named(it, name))
                         .stream()
                         .findFirst()
                         .orElse(null));

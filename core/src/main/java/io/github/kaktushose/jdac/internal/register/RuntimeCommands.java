@@ -8,6 +8,7 @@ import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinit
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition.CommandConfig;
 import io.github.kaktushose.jdac.definitions.interactions.command.ContextCommandDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.command.SlashCommandDefinition;
+import io.github.kaktushose.jdac.definitions.interactions.command.SlashSignature;
 import io.github.kaktushose.jdac.exceptions.ConfigurationException;
 import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
 import net.dv8tion.jda.api.interactions.commands.build.CommandData;
@@ -105,9 +106,11 @@ public final class RuntimeCommands {
                 built.classDescription(),
                 built.methodDescription(),
                 built.permissions(),
-                String.join(" ", name, built.name()).trim(),
                 built.commandConfig(),
-                built.name().isEmpty() && !description.isBlank() ? description : built.description(),
+                new SlashSignature(
+                        String.join(" ", name, name(built)).trim(),
+                        name(built).isEmpty() && !description.isBlank() ? description : Objects.requireNonNull(built.signature()).description()
+                ),
                 built.commandOptions()
         );
     }
@@ -126,7 +129,7 @@ public final class RuntimeCommands {
     ///                                     [CommandScope]
     public synchronized void add(String name, List<? extends CommandDefinition> definitions, Set<Long> guilds) {
         for (var definition : definitions) {
-            if (definition instanceof SlashCommandDefinition && !root(definition.name()).equals(name)) {
+            if (definition instanceof SlashCommandDefinition && !root(name(definition)).equals(name)) {
                 throw new InvalidDeclarationException("runtime-command-root", entry("name", name));
             }
             registry.find(CommandDefinition.class, it -> clashes(it, definition)).stream()
@@ -157,9 +160,9 @@ public final class RuntimeCommands {
     private static boolean clashes(CommandDefinition command, CommandDefinition other) {
         return switch (command) {
             case SlashCommandDefinition slash when other instanceof SlashCommandDefinition ->
-                    root(slash.name()).equals(root(other.name()));
+                    root(name(slash)).equals(root(name(other)));
             case ContextCommandDefinition context when other instanceof ContextCommandDefinition ->
-                    context.name().equals(other.name()) && context.commandType() == other.commandType();
+                    name(context).equals(name(other)) && context.commandType() == other.commandType();
             default -> false;
         };
     }
@@ -178,16 +181,15 @@ public final class RuntimeCommands {
                     slash.classDescription(),
                     slash.methodDescription(),
                     slash.permissions(),
-                    slash.name(),
                     scopedConfig,
-                    slash.description(),
+                    slash.signature(),
                     slash.commandOptions()
             );
             case ContextCommandDefinition context -> new ContextCommandDefinition(
                     context.classDescription(),
                     context.methodDescription(),
                     context.permissions(),
-                    context.name(),
+                    context.signature(),
                     context.commandType(),
                     scopedConfig
             );
@@ -201,6 +203,10 @@ public final class RuntimeCommands {
                 entry("command", "%s.%s".formatted(command.classDescription().name(), command.methodDescription().name())),
                 entry("duplicate", "%s.%s".formatted(duplicate.classDescription().name(), duplicate.methodDescription().name()))
         );
+    }
+
+    private static String name(CommandDefinition definition) {
+        return Objects.requireNonNull(definition.signature()).name();
     }
 
     private static String root(String name) {

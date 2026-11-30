@@ -39,7 +39,7 @@ class RuntimeCommandDefinitionTest {
         SlashCommandDefinition definition = definition(RecordingHandler.class, new RuntimeCommand.Option(long.class, "count", "How many", false));
 
         OptionDataDefinition option = definition.commandOptions().getFirst();
-        assertEquals("install", definition.name());
+        assertEquals("install", definition.signature().name());
         assertEquals(long.class, option.declaredType());
         assertEquals(Long.class, option.resolvedType());
         assertEquals(OptionType.INTEGER, option.optionType());

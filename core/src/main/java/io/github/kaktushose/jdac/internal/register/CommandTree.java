@@ -7,6 +7,7 @@ import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Objects;
 
 /// A tree data structure representing slash commands sorted into Subcommands and SubcommandGroups. Each [TreeNode]
 /// can have _n_ children, however the maximum depth is _3_ due to Discords limitations on SubcommandGroups.
@@ -23,7 +24,7 @@ public record CommandTree(TreeNode root) {
     /// limitations on SubcommandGroups.
     public CommandTree(Collection<SlashCommandDefinition> commands) {
         this(new TreeNode("", null, new ArrayList<>()));
-        commands.forEach(command -> root.addChild(resolveLabel(command.name()), command));
+        commands.forEach(command -> root.addChild(resolveLabel(Objects.requireNonNull(command.signature()).name()), command));
     }
 
     /// Takes an arbitrary String as input and sanitizes it to conform to Discords limitations

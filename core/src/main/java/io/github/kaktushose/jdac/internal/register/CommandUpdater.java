@@ -55,7 +55,7 @@ public final class CommandUpdater {
     }
 
     private Set<CommandData> getCommands(CommandScope scope) {
-        return commandData(interactionRegistry.find(CommandDefinition.class, it -> it.commandConfig().scope() == scope), localizationFunction);
+        return commandData(interactionRegistry.find(CommandDefinition.class, it -> it.signature() != null && it.commandConfig().scope() == scope), localizationFunction);
     }
 
     /// Transforms the given [CommandDefinition]s to [CommandData]. Slash commands are merged into a [CommandTree].

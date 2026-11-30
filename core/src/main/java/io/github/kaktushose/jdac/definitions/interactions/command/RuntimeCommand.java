@@ -108,9 +108,8 @@ public record RuntimeCommand(
                 clazz(method),
                 method,
                 List.of(),
-                name,
                 config == null ? globalConfig : config,
-                description.isBlank() ? messageResolver.resolve("jdac$no-description", Locale.ENGLISH) : description,
+                new SlashSignature(name, description.isBlank() ? messageResolver.resolve("jdac$no-description", Locale.ENGLISH) : description),
                 optionDefinitions
         );
     }

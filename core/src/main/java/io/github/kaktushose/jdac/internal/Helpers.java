@@ -104,6 +104,49 @@ public final class Helpers {
         }
     }
 
+    /// Checks that a [dynamic][io.github.kaktushose.jdac.annotations.interactions.Command#dynamic()] command doesn't
+    /// define a name or a description.
+    ///
+    /// @param clazz   the [ClassDescription] declaring the method
+    /// @param method  the [MethodDescription] of the command
+    /// @param command the [io.github.kaktushose.jdac.annotations.interactions.Command] annotation of the method
+    /// @throws InvalidDeclarationException if a dynamic command defines a name or a description
+    public static void checkDynamic(ClassDescription clazz, MethodDescription method, io.github.kaktushose.jdac.annotations.interactions.Command command) {
+        if (command.dynamic() && (!command.value().isEmpty() || !command.desc().equals("N/A"))) {
+            throw new InvalidDeclarationException("dynamic-command-signature", entry("method", methodName(clazz, method)));
+        }
+    }
+
+    /// Checks that the given name of a slash command has at most three labels, the maximum sub command groups and sub
+    /// commands allow.
+    ///
+    /// @param name   the full name of the command
+    /// @param method the name of the method defining the command, used in the error message
+    /// @throws InvalidDeclarationException if the name has more than three labels
+    public static void checkCommandName(String name, String method) {
+        if (name.split(" ").length > 3) {
+            throw new InvalidDeclarationException("command-name-length", entry("name", name), entry("method", method));
+        }
+    }
+
+    /// The name of a method in the form `Class.method`, as used in error messages and as display name of commands
+    /// without a signature.
+    ///
+    /// @param clazz  the [ClassDescription] declaring the method
+    /// @param method the [MethodDescription]
+    /// @return the name of the method
+    public static String methodName(ClassDescription clazz, MethodDescription method) {
+        return "%s.%s".formatted(clazz.name(), method.name());
+    }
+
+    /// The exception thrown when a dynamic command is transformed without a signature.
+    ///
+    /// @param definition the [CommandDefinition] without a signature
+    /// @return the [IllegalStateException]
+    public static IllegalStateException missingSignature(CommandDefinition definition) {
+        return new IllegalStateException("Dynamic command %s has no signature".formatted(definition.displayName()));
+    }
+
     public static void checkSignatureUserContext(MethodDescription method) {
         var parameters = method.parameters().stream()
                 .map(ParameterDescription::type)

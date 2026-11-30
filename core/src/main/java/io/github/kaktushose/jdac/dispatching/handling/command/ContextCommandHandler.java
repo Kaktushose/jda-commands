@@ -29,8 +29,8 @@ public final class ContextCommandHandler extends EventHandler<GenericContextInte
         String name = event.getFullCommandName();
         Long guild = event.getGuild() == null ? null : event.getGuild().getIdLong();
         CommandDefinition command = runtimeIntrospection.get(JDACInternalProperties.RUNTIME_COMMANDS)
-                .find(guild, ContextCommandDefinition.class, it -> it.name().equals(name) && it.commandType() == event.getCommandType())
-                .orElseGet(() -> interactionRegistry.find(ContextCommandDefinition.class, it -> it.name().equals(name))
+                .find(guild, ContextCommandDefinition.class, it -> named(it, name) && it.commandType() == event.getCommandType())
+                .orElseGet(() -> interactionRegistry.find(ContextCommandDefinition.class, it -> named(it, name) && it.commandType() == event.getCommandType())
                         .stream()
                         .findFirst()
                         .orElse(null));

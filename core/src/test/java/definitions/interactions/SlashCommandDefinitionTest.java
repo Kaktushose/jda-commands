@@ -5,6 +5,7 @@ import io.github.kaktushose.jdac.annotations.interactions.Interaction;
 import io.github.kaktushose.jdac.definitions.description.Descriptor;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionRegistry;
 import io.github.kaktushose.jdac.definitions.interactions.command.SlashCommandDefinition;
+import io.github.kaktushose.jdac.definitions.interactions.command.SlashSignature;
 import io.github.kaktushose.jdac.dispatching.events.ReplyableEvent;
 import io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent;
 import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
@@ -64,7 +65,7 @@ class SlashCommandDefinitionTest {
 
     @Test
     void command_withSpacesInName_shouldBeTrimmed() {
-        assertEquals("too many spaces", build("spaces").name());
+        assertEquals("too many spaces", build("spaces").signature().name());
     }
 
     @Test
@@ -86,11 +87,39 @@ class SlashCommandDefinitionTest {
     void command_withCorrectDeclaration_shouldBuildCorrectSubcommandData() {
         final String name = "sub";
 
-        SubcommandData command = build("correct").toSubcommandData(name);
+        SubcommandData command = build("correct").toSubcommandData(name, "description");
 
         assertEquals(name, command.getName());
         assertEquals("description", command.getDescription());
         assertEquals(1, command.getOptions().size());
+    }
+
+    @Test
+    void dynamic_withOptions_shouldBuildWithoutSignature() {
+        SlashCommandDefinition definition = build("dynamic");
+
+        assertNull(definition.signature());
+        assertEquals(1, definition.commandOptions().size());
+        assertThrows(IllegalStateException.class, definition::toJDAEntity);
+    }
+
+    @Test
+    void dynamic_withSignature_shouldBuildCommandDataWithIt() {
+        SlashCommandData command = build("dynamic").toJDAEntity(new SlashSignature("tag", "Shows a tag"));
+
+        assertEquals("tag", command.getName());
+        assertEquals("Shows a tag", command.getDescription());
+        assertEquals(1, command.getOptions().size());
+    }
+
+    @Test
+    void dynamic_withName_shouldThrowInvalidDeclarationException() {
+        assertThrows(InvalidDeclarationException.class, () -> build("dynamicWithName"));
+    }
+
+    @Test
+    void dynamic_withDescription_shouldThrowInvalidDeclarationException() {
+        assertThrows(InvalidDeclarationException.class, () -> build("dynamicWithDescription"));
     }
 
     @Test
@@ -160,6 +189,18 @@ class SlashCommandDefinitionTest {
 
         @Command(value = "nodescription")
         public void noDescription(CommandEvent event) {
+        }
+
+        @Command(dynamic = true)
+        public void dynamic(CommandEvent event, String option) {
+        }
+
+        @Command(value = "name", dynamic = true)
+        public void dynamicWithName(CommandEvent event) {
+        }
+
+        @Command(desc = "description", dynamic = true)
+        public void dynamicWithDescription(CommandEvent event) {
         }
 
     }

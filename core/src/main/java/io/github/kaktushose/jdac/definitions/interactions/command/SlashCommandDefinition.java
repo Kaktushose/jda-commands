@@ -32,18 +32,17 @@ import static io.github.kaktushose.jdac.message.placeholder.Entry.entry;
 /// @param classDescription  the [ClassDescription] of the declaring class of the [#methodDescription()]
 /// @param methodDescription the [MethodDescription] of the method this definition is bound to
 /// @param permissions       a [Collection] of permissions for this command
-/// @param name              the name of the command
 /// @param commandConfig     the [CommandConfig] to use
-/// @param description       the command description
+/// @param signature         the [SlashSignature] or `null` if the command is
+///                          [dynamic][io.github.kaktushose.jdac.annotations.interactions.Command#dynamic()]
 /// @param commandOptions    a [SequencedCollection] of [OptionDataDefinition]s
 @UnstableApi
 public record SlashCommandDefinition(
         ClassDescription classDescription,
         MethodDescription methodDescription,
         Collection<String> permissions,
-        String name,
         CommandConfig commandConfig,
-        String description,
+        @Nullable SlashSignature signature,
         SequencedCollection<OptionDataDefinition> commandOptions
 ) implements CommandDefinition {
 
@@ -52,24 +51,11 @@ public record SlashCommandDefinition(
     /// @return an [Optional] holding the [SlashCommandDefinition]
     public static SlashCommandDefinition build(MethodBuildContext context) {
         var method = context.method();
-        var interaction = context.interaction();
         var command = method.annotation(Command.class);
-        String description = command.desc().equals("N/A")
-                ? context.messageResolver().resolve("jdac$no-description", Locale.ENGLISH)
-                : command.desc();
-
-        String name = String.join(" ", interaction == null ? "" : interaction.value(), command.value())
-                .replaceAll(" +", " ")
-                .trim();
-
-        // we have to enforce this here to not break the CommandTree
-        if (name.split(" ").length > 3) {
-            throw new InvalidDeclarationException(
-                    "command-name-length",
-                    entry("name", name),
-                    entry("method", "%s.%s".formatted(context.clazz().name(), method.name()))
-            );
-        }
+        Helpers.checkDynamic(context.clazz(), method, command);
+        SlashSignature signature = command.dynamic() ? null : signature(context, command);
+        String name = signature == null ? "" : signature.name();
+        String displayName = signature == null ? Helpers.methodName(context.clazz(), method) : signature.name();
 
         var autoCompletes = context.autoCompleteDefinitions().stream()
                 .filter(definition -> definition.rules().stream()
@@ -81,24 +67,36 @@ public record SlashCommandDefinition(
         List<OptionDataDefinition> commandOptions = method.parameters().stream()
                 .filter(it -> !(CommandEvent.class.isAssignableFrom(it.type())))
                 .map(parameter ->
-                        OptionDataDefinition.build(parameter, context.clazz(), findAutoComplete(autoCompletes, parameter, name), context.messageResolver(), context.validators())
+                        OptionDataDefinition.build(parameter, context.clazz(), findAutoComplete(autoCompletes, parameter, displayName), context.messageResolver(), context.validators())
                 )
                 .toList();
 
-        List<Class<?>> signature = new ArrayList<>();
-        signature.add(CommandEvent.class);
-        commandOptions.forEach(it -> signature.add(it.declaredType()));
-        Helpers.checkSignature(method, signature);
+        List<Class<?>> parameters = new ArrayList<>();
+        parameters.add(CommandEvent.class);
+        commandOptions.forEach(it -> parameters.add(it.declaredType()));
+        Helpers.checkSignature(method, parameters);
 
         return new SlashCommandDefinition(
                 context.clazz(),
                 method,
                 Helpers.permissions(context),
-                name,
                 Helpers.commandConfig(context),
-                description,
+                signature,
                 commandOptions
         );
+    }
+
+    private static SlashSignature signature(MethodBuildContext context, Command command) {
+        var interaction = context.interaction();
+        String description = command.desc().equals("N/A")
+                ? context.messageResolver().resolve("jdac$no-description", Locale.ENGLISH)
+                : command.desc();
+
+        String name = String.join(" ", interaction == null ? "" : interaction.value(), command.value())
+                .replaceAll(" +", " ")
+                .trim();
+        Helpers.checkCommandName(name, Helpers.methodName(context.clazz(), context.method()));
+        return new SlashSignature(name, description);
     }
 
     @Nullable private static AutoCompleteDefinition findAutoComplete(List<AutoCompleteDefinition> autoCompletes, ParameterDescription parameter, String command) {
@@ -124,17 +122,31 @@ public record SlashCommandDefinition(
         return possibleAutoCompletes.getFirst();
     }
 
-    /// Transforms this definition into [SlashCommandData].
+    /// Transforms this definition into [SlashCommandData] using its [SlashSignature].
+    ///
+    /// @return the [SlashCommandData]
+    /// @throws IllegalStateException if the command is dynamic and thus has no [SlashSignature]
+    /// @see #toJDAEntity(SlashSignature)
+    @Override
+    public SlashCommandData toJDAEntity() {
+        if (signature == null) {
+            throw Helpers.missingSignature(this);
+        }
+        return toJDAEntity(signature);
+    }
+
+    /// Transforms this definition into [SlashCommandData] with the name and description of the given [SlashSignature].
     ///
     /// This does not set [CommandData#setLocalizationFunction(LocalizationFunction)]! However, if no description is
     /// provided, will set all available locales with the default message (`jdac$no-description`) from the `jdac` bundle.
     ///
+    /// @param signature the [SlashSignature] to use
     /// @return the [SlashCommandData]
-    @Override
-    public SlashCommandData toJDAEntity() {
+    public SlashCommandData toJDAEntity(SlashSignature signature) {
+        String description = signature.description();
         try {
             SlashCommandData command = Commands.slash(
-                    name,
+                    signature.name(),
                     description
             );
 
@@ -168,8 +180,10 @@ public record SlashCommandDefinition(
 
     /// Transforms this definition into [SubcommandData].
     ///
+    /// @param name        the name of the sub command
+    /// @param description the description of the sub command
     /// @return the [SubcommandData]
-    public SubcommandData toSubcommandData(String name) {
+    public SubcommandData toSubcommandData(String name, String description) {
         try {
             return new SubcommandData(name, description)
                     .addOptions(commandOptions.stream()
@@ -184,7 +198,9 @@ public record SlashCommandDefinition(
 
     @Override
     public String displayName() {
-        return "/%s".formatted(name);
+        return signature == null
+                ? Helpers.methodName(classDescription, methodDescription)
+                : "/%s".formatted(signature.name());
     }
 
     @Override

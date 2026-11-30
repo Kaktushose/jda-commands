@@ -27,8 +27,8 @@ public final class AutoCompleteHandler extends EventHandler<CommandAutoCompleteI
         Long guild = event.getGuild() == null ? null : event.getGuild().getIdLong();
 
         return runtimeIntrospection.get(JDACInternalProperties.RUNTIME_COMMANDS)
-                .find(guild, SlashCommandDefinition.class, it -> it.name().equals(name))
-                .or(() -> interactionRegistry.find(SlashCommandDefinition.class, it -> it.name().equals(name)).stream().findFirst())
+                .find(guild, SlashCommandDefinition.class, it -> named(it, name))
+                .or(() -> interactionRegistry.find(SlashCommandDefinition.class, it -> named(it, name)).stream().findFirst())
                 .map(slashCommandDefinition -> slashCommandDefinition.commandOptions().stream()
                         .filter(option -> option.name().equals(event.getFocusedOption().getName()))
                         .findFirst()

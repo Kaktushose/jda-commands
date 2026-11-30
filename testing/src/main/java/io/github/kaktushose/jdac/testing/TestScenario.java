@@ -82,6 +82,13 @@ public class TestScenario {
         return new EntitySelectInvocation(context, customId(menu), null);
     }
 
+    /// Gets the [CommandData] of all commands sent to Discord, in the order they were sent.
+    ///
+    /// @return an unmodifiable [List] of [CommandData]
+    public List<CommandData> commands() {
+        return List.copyOf(context.commands());
+    }
+
     public Optional<SlashCommandData> command(String command) {
         return context.commands().stream()
                 .filter(SlashCommandData.class::isInstance)

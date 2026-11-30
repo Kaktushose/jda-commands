@@ -1,6 +1,7 @@
 package io.github.kaktushose.jdac.message.i18n.internal;
 
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition;
+import io.github.kaktushose.jdac.definitions.interactions.command.CommandSignature;
 import io.github.kaktushose.jdac.internal.register.RuntimeCommands;
 import io.github.kaktushose.jdac.message.i18n.I18n;
 import io.github.kaktushose.jdac.message.resolver.MessageResolver;
@@ -125,10 +126,7 @@ public final class JDACLocalizationFunction implements LocalizationFunction {
     }
 
     private Optional<CommandDefinition> findCommand(String name) {
-        SequencedCollection<CommandDefinition> found = definitions.find(CommandDefinition.class, def -> {
-            String normalized = def.name().replace(" ", ".");
-            return normalized.equals(name);
-        });
+        SequencedCollection<CommandDefinition> found = definitions.find(CommandDefinition.class, def -> normalized(def).equals(name));
         if (found.isEmpty()) {
             found = runtimeCommand(name);
         }
@@ -140,7 +138,7 @@ public final class JDACLocalizationFunction implements LocalizationFunction {
 
         if (found.size() > 1) {
             String foundNames = found.stream()
-                    .map(CommandDefinition::name)
+                    .map(CommandDefinition::displayName)
                     .collect(Collectors.joining(", "));
 
             log.warn("Found multiple commands for name {}, falling back to default bundle. Found commands: {}", name, foundNames);
@@ -152,10 +150,15 @@ public final class JDACLocalizationFunction implements LocalizationFunction {
 
     private SequencedCollection<CommandDefinition> runtimeCommand(String name) {
         List<CommandDefinition> found = runtimeCommands.all().stream()
-                .filter(def -> def.name().replace(" ", ".").equals(name))
+                .filter(def -> normalized(def).equals(name))
                 .toList();
         boolean sameClass = found.stream().map(def -> def.classDescription().clazz()).distinct().count() == 1;
         return sameClass ? List.of(found.getFirst()) : found;
+    }
+
+    private static String normalized(CommandDefinition definition) {
+        CommandSignature signature = definition.signature();
+        return signature == null ? "" : signature.name().replace(" ", ".");
     }
 
     private Optional<String> extractCommand(String key) {

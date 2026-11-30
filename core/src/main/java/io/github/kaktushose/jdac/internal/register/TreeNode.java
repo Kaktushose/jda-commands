@@ -126,7 +126,7 @@ public record TreeNode(
             root.addSubcommandGroups(group);
         } else {
             combine(root, command);
-            root.addSubcommands(command.toSubcommandData(name));
+            root.addSubcommands(command.toSubcommandData(name, Objects.requireNonNull(command.signature()).description()));
         }
     }
 
@@ -135,7 +135,7 @@ public record TreeNode(
         if (!children.isEmpty()) {
             throw new InternalException("subcommand-with-children");
         }
-        group.addSubcommands(command.toSubcommandData(name));
+        group.addSubcommands(command.toSubcommandData(name, Objects.requireNonNull(command.signature()).description()));
     }
 
     /// Combines the settings of the given [SlashCommandData] and the given [SlashCommandDefinition].

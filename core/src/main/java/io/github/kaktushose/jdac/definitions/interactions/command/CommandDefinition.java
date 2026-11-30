@@ -9,6 +9,7 @@ import net.dv8tion.jda.api.interactions.IntegrationType;
 import net.dv8tion.jda.api.interactions.InteractionContextType;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.build.CommandData;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.Collection;
@@ -23,8 +24,12 @@ import java.util.function.Consumer;
 @UnstableApi
 public sealed interface CommandDefinition extends InteractionDefinition, JDAEntity<CommandData> permits ContextCommandDefinition, SlashCommandDefinition {
 
-    /// The name of the command.
-    String name();
+    /// The [CommandSignature] of the command.
+    ///
+    /// @return the [CommandSignature] or `null` if the command is
+    ///         [dynamic][io.github.kaktushose.jdac.annotations.interactions.Command#dynamic()] and gets its signature
+    ///         when it is registered
+    @Nullable CommandSignature signature();
 
     CommandConfig commandConfig();
 

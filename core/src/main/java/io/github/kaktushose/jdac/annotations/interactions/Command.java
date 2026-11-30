@@ -66,6 +66,16 @@ import java.util.Optional;
 /// ```
 /// **Using [Member] will enforce [InteractionContextType#GUILD] on the command!**
 ///
+/// # Dynamic Commands
+/// With [#dynamic()] set to `true`, the method defines a command whose name and description are only known at
+/// runtime. It isn't registered at startup. [#value()] and [#desc()] must be left empty, the parameters are declared
+/// as described above. The value of [Interaction] isn't applied to dynamic commands.
+///
+/// ```
+/// @Command(dynamic = true)
+/// public void onTag(CommandEvent event, @Param(optional = true) Optional<User> user) { ... }
+/// ```
+///
 /// @see Interaction
 /// @see io.github.kaktushose.jdac.annotations.interactions.Interaction Interaction
 /// @see io.github.kaktushose.jdac.annotations.constraints.Constraint Constraint
@@ -87,5 +97,10 @@ public @interface Command {
     ///
     /// @return the type of the command
     Type type() default Type.SLASH;
+
+    /// Whether this method defines a command whose name and description are given when it is registered at runtime.
+    ///
+    /// @return `true` if the command is registered at runtime
+    boolean dynamic() default false;
 
 }

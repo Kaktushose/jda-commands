@@ -179,7 +179,7 @@ public final class JDACommands {
                 ))
                 .toList();
         Arrays.stream(commands).map(RuntimeCommand::handler).distinct().forEach(this::registerComponents);
-        register(definitions.getFirst().name().split(" ")[0], definitions, guilds);
+        register(Objects.requireNonNull(definitions.getFirst().signature()).name().split(" ")[0], definitions, guilds);
     }
 
     /// Registers a [RuntimeContextCommand]. The command can be executed right after registration. The components and

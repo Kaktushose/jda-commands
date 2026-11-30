@@ -74,7 +74,7 @@ public class ConstraintMiddleware implements Middleware {
                         .map(result -> ((ConversionResult.Success<?>) result).value())
                         .orElseThrow(() ->
                                 new IllegalArgumentException("Couldn't convert value (type: %s) of option %s of command %s to any of the following types supported by @%s: %s".formatted(
-                                        argument.getClass().getName(), optionData.name(), command.name(), constraint.annotation().type().getName(), Arrays.stream(supportedTypes).map(Class::getName).collect(Collectors.joining(", "))
+                                        argument.getClass().getName(), optionData.name(), command.displayName(), constraint.annotation().type().getName(), Arrays.stream(supportedTypes).map(Class::getName).collect(Collectors.joining(", "))
                                 ))
                         );
 
