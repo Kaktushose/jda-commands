@@ -1,7 +1,6 @@
 package io.github.kaktushose.jdac.guice.internal;
 
 import io.github.kaktushose.jdac.annotations.interactions.Interaction;
-import io.github.kaktushose.jdac.annotations.interactions.RuntimeInteraction;
 import io.github.kaktushose.jdac.dispatching.instance.Instantiator;
 import io.github.kaktushose.jdac.guice.internal.guice.RuntimeBoundScope;
 import io.github.kaktushose.jdac.guice.internal.guice.modules.InitializedScopeModule;
@@ -19,7 +18,6 @@ public class GuiceInstantiator implements Instantiator {
     public GuiceInstantiator(RuntimeBoundScope scope, Injector injector) {
         this.injector = injector.createChildInjector(binder -> {
             binder.bindScope(Interaction.class, scope);
-            binder.bindScope(RuntimeInteraction.class, scope);
         });
     }
 

@@ -68,8 +68,10 @@ import java.util.Optional;
 ///
 /// # Dynamic Commands
 /// With [#dynamic()] set to `true`, the method defines a command whose name and description are only known at
-/// runtime. It isn't registered at startup. [#value()] and [#desc()] must be left empty, the parameters are declared
-/// as described above. The value of [Interaction] isn't applied to dynamic commands.
+/// runtime. It isn't registered at startup but with the
+/// [CommandRegistry][io.github.kaktushose.jdac.definitions.interactions.CommandRegistry]. [#value()] and [#desc()]
+/// must be left empty, the parameters are declared as described above and the command type is read from [#type()]
+/// like for every other command. The value of [Interaction] isn't applied to dynamic commands.
 ///
 /// ```
 /// @Command(dynamic = true)

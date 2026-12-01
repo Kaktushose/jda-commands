@@ -8,6 +8,7 @@ import io.github.kaktushose.jdac.definitions.description.ClassDescription;
 import io.github.kaktushose.jdac.definitions.description.MethodDescription;
 import io.github.kaktushose.jdac.definitions.description.ParameterDescription;
 import io.github.kaktushose.jdac.definitions.features.internal.Invokable;
+import io.github.kaktushose.jdac.definitions.interactions.AutoCompleteDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.MethodBuildContext;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition;
@@ -17,6 +18,7 @@ import io.github.kaktushose.jdac.embeds.error.ErrorMessageFactory.ErrorContext;
 import io.github.kaktushose.jdac.exceptions.InternalException;
 import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
 import io.github.kaktushose.jdac.exceptions.internal.JDACException;
+import io.github.kaktushose.jdac.internal.logging.JDACLogger;
 import io.github.kaktushose.jdac.message.emoji.EmojiSource;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
@@ -30,12 +32,14 @@ import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.utils.Result;
 import net.dv8tion.jda.api.utils.messages.MessageCreateBuilder;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.*;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static dev.goldmensch.fluava.Bundle.log;
 import static io.github.kaktushose.jdac.message.placeholder.Entry.entry;
@@ -137,6 +141,48 @@ public final class Helpers {
     /// @return the name of the method
     public static String methodName(ClassDescription clazz, MethodDescription method) {
         return "%s.%s".formatted(clazz.name(), method.name());
+    }
+
+    /// Finds the [AutoCompleteDefinition] handling an option of a slash command. Only auto completes with a rule naming
+    /// the command, a prefix of it or the method are considered. Of those, the one with a rule naming the option is
+    /// chosen, otherwise the first one with a rule for all options.
+    ///
+    /// @param autoCompletes the [AutoCompleteDefinition]s to search
+    /// @param command       the full name of the command or an empty [String] if it has no signature
+    /// @param method        the name of the method defining the command
+    /// @param option        the name of the option
+    /// @param displayName   the name of the command used in the error message
+    /// @return the [AutoCompleteDefinition] or `null` if none or more than one handle the option
+    @Nullable public static AutoCompleteDefinition findAutoComplete(Collection<AutoCompleteDefinition> autoCompletes,
+                                                          String command,
+                                                          String method,
+                                                          String option,
+                                                          String displayName) {
+        var candidates = autoCompletes.stream()
+                .filter(definition -> definition.rules().stream()
+                        .map(AutoCompleteDefinition.AutoCompleteRule::command)
+                        .anyMatch(it -> (!command.isEmpty() && command.startsWith(it)) || it.equals(method))
+                ).toList();
+        var possibleAutoCompletes = candidates.stream()
+                .filter(definition -> definition.rules().stream()
+                        .flatMap(rule -> rule.options().stream())
+                        .anyMatch(it -> it.equals(option))
+                ).toList();
+        if (possibleAutoCompletes.size() > 1) {
+            JDACLogger.getLogger(Helpers.class).error(JDACException.errorMessage("multiple-autocomplete",
+                    entry("name", option),
+                    entry("command", displayName),
+                    entry("possibleAutoCompletes", possibleAutoCompletes.stream().map(AutoCompleteDefinition::displayName).collect(Collectors.joining("\n     -> "))
+                    )));
+            return null;
+        }
+        if (possibleAutoCompletes.isEmpty()) {
+            return candidates.stream()
+                    .filter(definition -> definition.rules().stream()
+                            .anyMatch(rule -> rule.options().isEmpty())
+                    ).findFirst().orElse(null);
+        }
+        return possibleAutoCompletes.getFirst();
     }
 
     /// The exception thrown when a dynamic command is transformed without a signature.

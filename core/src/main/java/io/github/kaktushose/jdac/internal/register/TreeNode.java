@@ -68,6 +68,14 @@ public record TreeNode(
         if (labels.length > 3) {
             throw new InternalException("wrong-labels", entry("command", command.name()), entry("labelCount", 0));
         }
+        getChild(rootLabel).map(TreeNode::command).ifPresent(leaf -> {
+            throw new ConfigurationException(
+                    "duplicate-commands",
+                    entry("display", command.displayName()),
+                    entry("command", methodName(command)),
+                    entry("duplicate", methodName(leaf))
+            );
+        });
         // get or create node for current label
         TreeNode child = getChild(rootLabel).orElseGet(() -> {
             TreeNode node = new TreeNode(rootLabel, null); // in between nodes don't get a command definition assigned

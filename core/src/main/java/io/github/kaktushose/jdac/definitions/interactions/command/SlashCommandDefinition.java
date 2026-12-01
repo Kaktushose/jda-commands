@@ -4,13 +4,8 @@ import io.github.kaktushose.jdac.annotations.UnstableApi;
 import io.github.kaktushose.jdac.annotations.interactions.Command;
 import io.github.kaktushose.jdac.definitions.description.ClassDescription;
 import io.github.kaktushose.jdac.definitions.description.MethodDescription;
-import io.github.kaktushose.jdac.definitions.description.ParameterDescription;
-import io.github.kaktushose.jdac.definitions.interactions.AutoCompleteDefinition;
-import io.github.kaktushose.jdac.definitions.interactions.AutoCompleteDefinition.AutoCompleteRule;
 import io.github.kaktushose.jdac.definitions.interactions.MethodBuildContext;
 import io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent;
-import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
-import io.github.kaktushose.jdac.exceptions.internal.JDACException;
 import io.github.kaktushose.jdac.internal.Helpers;
 import io.github.kaktushose.jdac.property.JDACProperty;
 import net.dv8tion.jda.api.interactions.DiscordLocale;
@@ -23,9 +18,7 @@ import net.dv8tion.jda.api.interactions.commands.localization.LocalizationFuncti
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
-import static io.github.kaktushose.jdac.message.placeholder.Entry.entry;
 
 /// Representation of a slash command.
 ///
@@ -57,17 +50,11 @@ public record SlashCommandDefinition(
         String name = signature == null ? "" : signature.name();
         String displayName = signature == null ? Helpers.methodName(context.clazz(), method) : signature.name();
 
-        var autoCompletes = context.autoCompleteDefinitions().stream()
-                .filter(definition -> definition.rules().stream()
-                        .map(AutoCompleteRule::command)
-                        .anyMatch(it -> name.startsWith(it) || it.equals(method.name()))
-                ).toList();
-
         // build option data definitions
         List<OptionDataDefinition> commandOptions = method.parameters().stream()
                 .filter(it -> !(CommandEvent.class.isAssignableFrom(it.type())))
                 .map(parameter ->
-                        OptionDataDefinition.build(parameter, context.clazz(), findAutoComplete(autoCompletes, parameter, displayName), context.messageResolver(), context.validators())
+                        OptionDataDefinition.build(parameter, context.clazz(), Helpers.findAutoComplete(context.autoCompleteDefinitions(), name, method.name(), parameter.name(), displayName), context.messageResolver(), context.validators())
                 )
                 .toList();
 
@@ -97,29 +84,6 @@ public record SlashCommandDefinition(
                 .trim();
         Helpers.checkCommandName(name, Helpers.methodName(context.clazz(), context.method()));
         return new SlashSignature(name, description);
-    }
-
-    @Nullable private static AutoCompleteDefinition findAutoComplete(List<AutoCompleteDefinition> autoCompletes, ParameterDescription parameter, String command) {
-        var possibleAutoCompletes = autoCompletes.stream()
-                .filter(definition -> definition.rules().stream()
-                        .flatMap(rule -> rule.options().stream())
-                        .anyMatch(it -> it.equals(parameter.name()))
-                ).toList();
-        if (possibleAutoCompletes.size() > 1) {
-            log.error(JDACException.errorMessage("multiple-autocomplete",
-                    entry("name", parameter.name()),
-                    entry("command", command),
-                    entry("possibleAutoCompletes", possibleAutoCompletes.stream().map(AutoCompleteDefinition::displayName).collect(Collectors.joining("\n     -> "))
-                    )));
-            return null;
-        }
-        if (possibleAutoCompletes.isEmpty()) {
-            return autoCompletes.stream()
-                    .filter(definition -> definition.rules().stream()
-                            .anyMatch(rule -> rule.options().isEmpty())
-                    ).findFirst().orElse(null);
-        }
-        return possibleAutoCompletes.getFirst();
     }
 
     /// Transforms this definition into [SlashCommandData] using its [SlashSignature].

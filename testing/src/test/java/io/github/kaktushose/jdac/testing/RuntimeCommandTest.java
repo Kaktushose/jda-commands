@@ -1,22 +1,20 @@
 package io.github.kaktushose.jdac.testing;
 
 import io.github.kaktushose.jdac.JDACommands;
+import io.github.kaktushose.jdac.annotations.constraints.Max;
+import io.github.kaktushose.jdac.annotations.constraints.Min;
 import io.github.kaktushose.jdac.annotations.i18n.Bundle;
 import io.github.kaktushose.jdac.annotations.interactions.AutoComplete;
 import io.github.kaktushose.jdac.annotations.interactions.Button;
 import io.github.kaktushose.jdac.annotations.interactions.Command;
-import io.github.kaktushose.jdac.annotations.interactions.CommandScope;
 import io.github.kaktushose.jdac.annotations.interactions.Interaction;
 import io.github.kaktushose.jdac.annotations.interactions.Param;
-import io.github.kaktushose.jdac.annotations.interactions.RuntimeInteraction;
-import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition.CommandConfig;
-import io.github.kaktushose.jdac.definitions.interactions.command.RuntimeCommand;
-import io.github.kaktushose.jdac.definitions.interactions.command.RuntimeCommand.Handler;
-import io.github.kaktushose.jdac.definitions.interactions.command.RuntimeContextCommand;
+import io.github.kaktushose.jdac.definitions.interactions.CommandRegistry;
+import io.github.kaktushose.jdac.definitions.interactions.command.CommandSpec;
+import io.github.kaktushose.jdac.definitions.interactions.command.CommandTarget;
 import io.github.kaktushose.jdac.dispatching.events.interactions.AutoCompleteEvent;
 import io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent;
 import io.github.kaktushose.jdac.dispatching.events.interactions.ComponentEvent;
-import io.github.kaktushose.jdac.dispatching.reply.Component;
 import io.github.kaktushose.jdac.exceptions.ConfigurationException;
 import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
 import io.github.kaktushose.jdac.testing.invocation.commands.SlashCommandInvocation.Option;
@@ -26,10 +24,13 @@ import net.dv8tion.jda.api.components.Component.Type;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.interactions.DiscordLocale;
-import net.dv8tion.jda.api.interactions.InteractionContextType;
-import net.dv8tion.jda.api.interactions.commands.Command.Choice;
+import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.CommandData;
+import net.dv8tion.jda.api.interactions.commands.build.Commands;
+import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
+import net.dv8tion.jda.api.interactions.commands.build.SubcommandData;
 import net.dv8tion.jda.api.requests.restaction.CommandListUpdateAction;
 import net.dv8tion.jda.api.utils.cache.SnowflakeCacheView;
 import net.dv8tion.jda.api.utils.data.DataArray;
@@ -39,8 +40,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -56,36 +57,35 @@ import static org.mockito.Mockito.when;
 
 class RuntimeCommandTest {
 
-    private static final RuntimeCommand.Option VERSION = new RuntimeCommand.Option(String.class, "version", "Plugin version", true);
-
     private static TestScenario scenario;
-    private static JDACommands jdaCommands;
+    private static CommandRegistry commands;
 
     @BeforeAll
     static void init() {
         scenario = TestScenario.create(TestController.class);
-        jdaCommands = scenario.jdaCommands();
+        commands = scenario.jdaCommands().commands();
     }
 
     @AfterEach
     void cleanup() {
-        jdaCommands.unregister("install");
-        jdaCommands.unregister(10L, "install");
-        jdaCommands.unregister(11L, "install");
-        jdaCommands.unregister("tag");
-        jdaCommands.unregister(10L, "tag");
-        jdaCommands.unregister("Quote");
-        jdaCommands.unregister("Greet");
-        jdaCommands.unregister("limit");
+        for (String root : List.of("install", "tag", "docs", "help", "flag", "raw", "quote", "Quote", "Greet", "limit")) {
+            commands.unregister(root);
+            commands.unregister(10L, root);
+            commands.unregister(11L, root);
+        }
     }
 
-    private static RuntimeCommand command(String name, Class<? extends Handler> handler, RuntimeCommand.Option... options) {
-        return new RuntimeCommand(name, "Install the plugin", List.of(options), null, handler);
+    private static CommandSpec spec(String name, String method) {
+        return new CommandSpec(name, "Install the plugin", TestController.class, method);
+    }
+
+    private static CommandTarget target(String method) {
+        return CommandTarget.of(TestController.class, method);
     }
 
     @Test
-    void runtimeCommandTest() {
-        jdaCommands.register(Set.of(), command("install", EchoHandler.class, VERSION));
+    void specTest() {
+        commands.register(Set.of(), spec("install", "onEcho"));
 
         assertEquals("1.2", scenario.slash("install").option("version", Option.string("1.2")).invoke().content());
         assertEquals("null", scenario.slash("install").invoke().content());
@@ -93,18 +93,16 @@ class RuntimeCommandTest {
 
     @Test
     void primitiveOptionTest() {
-        RuntimeCommand.Option count = new RuntimeCommand.Option(long.class, "count", "How many", false);
-        jdaCommands.register(Set.of(), command("install", TypeHandler.class, count));
+        commands.register(Set.of(), spec("install", "onCount"));
 
         assertEquals("Long", scenario.slash("install").option("count", Option.integer(5)).invoke().content());
     }
 
     @Test
-    void minMaxTest() {
-        RuntimeCommand.Option count = new RuntimeCommand.Option(long.class, "count", "How many", false).withMin(1).withMax(10);
-        jdaCommands.register(Set.of(), command("limit", TypeHandler.class, count));
+    void constraintTest() {
+        commands.register(Set.of(), spec("limit", "onCount"));
 
-        jdaCommands.updateGlobalCommands();
+        scenario.jdaCommands().updateGlobalCommands();
 
         DataObject option = scenario.command("limit").orElseThrow().toData().getArray("options").getObject(0);
         assertEquals(1, option.getLong("min_value"));
@@ -112,29 +110,131 @@ class RuntimeCommandTest {
     }
 
     @Test
-    void choicesTest() {
-        RuntimeCommand.Option channel = VERSION.withChoices(new Choice("Stable", "1.2"), new Choice("Beta", "1.3"));
-        jdaCommands.register(Set.of(), command("install", EchoHandler.class, channel));
+    void groupTest() {
+        commands.register(Set.of(),
+                CommandSpec.root("docs", "The documentation"),
+                spec("docs install", "onName"),
+                spec("docs setup linux", "onName"));
 
-        jdaCommands.updateGlobalCommands();
+        scenario.jdaCommands().updateGlobalCommands();
 
-        assertEquals(List.of("Stable", "Beta"), scenario.command("install").orElseThrow().getOptions().getFirst().getChoices().stream().map(Choice::getName).toList());
+        assertEquals("docs install", scenario.slash("docs install").invoke().content());
+        assertEquals("docs setup linux", scenario.slash("docs setup linux").invoke().content());
+        assertEquals("The documentation", scenario.command("docs").orElseThrow().getDescription());
     }
 
     @Test
-    void subcommandTest() {
-        jdaCommands.register(Set.of(), command("install plugin", NameHandler.class), command("install theme dark", NameHandler.class));
-
-        assertEquals("install plugin", scenario.slash("install plugin").invoke().content());
-        assertEquals("install theme dark", scenario.slash("install theme dark").invoke().content());
+    void invalidSpecTest() {
+        assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), spec("install", "onOk"), spec("other", "onOk")));
+        assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), CommandSpec.root("install", "Root")));
+        assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), CommandSpec.root("install", "Root"), spec("install", "onOk")));
         assertThrows(InvalidDeclarationException.class,
-                () -> jdaCommands.register(Set.of(), command("install", OkHandler.class), command("other", OkHandler.class)));
+                () -> commands.register(Set.of(), CommandSpec.root("docs", "Root"), CommandSpec.root("docs", "Root"), spec("docs a", "onOk")));
+        assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), spec("install a b c", "onOk")));
+        assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), spec("Upper", "onOk")));
+        assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), new CommandSpec("install", "", TestController.class, "onOk")));
+        assertThrows(ConfigurationException.class, () -> commands.register(Set.of(), spec("install a", "onOk"), spec("install a", "onName")));
+        assertFalse(commands.isTaken(null, "install"));
+        assertFalse(commands.isTaken(null, "docs"));
+    }
+
+    @Test
+    void leafWithSubcommandTest() {
+        assertThrows(ConfigurationException.class, () -> commands.register(Set.of(), spec("install", "onOk"), spec("install a", "onName")));
+        assertThrows(ConfigurationException.class, () -> commands.register(Set.of(), spec("install a", "onName"), spec("install", "onOk")));
+        assertFalse(commands.isTaken(null, "install"));
+    }
+
+    @Test
+    void rootAutoCompleteTest() {
+        commands.register(Set.of(), spec("help search", "onTopic"));
+
+        scenario.jdaCommands().updateGlobalCommands();
+
+        SlashCommandData help = scenario.command("help").orElseThrow();
+        assertTrue(help.getSubcommands().getFirst().getOptions().getFirst().isAutoComplete());
+        assertEquals("linux", scenario.autoComplete("help search", "topic").invoke().getFirst().getAsString());
+    }
+
+    @Test
+    void rootAutoCompleteWithoutChoicesTypeTest() {
+        commands.register(Set.of(), spec("flag", "onFlag"));
+
+        assertEquals("true", scenario.slash("flag").option("flag", Option.bool(true)).invoke().content());
+    }
+
+    @Test
+    void invalidTargetTest() {
+        assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), spec("install", "fixed")));
+        assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), spec("install", "missing")));
+        assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), spec("install", "onQuote")));
+        assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), Commands.user("Quote"), target("onQuote")));
+        assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), Commands.slash("raw", "Raw"), target("onEcho")));
+        assertFalse(commands.isTaken(null, "install"));
+    }
+
+    @Test
+    void commandDataTest() {
+        SlashCommandData data = Commands.slash("raw", "Raw").addOption(OptionType.STRING, "value", "A value", false, true);
+        commands.register(Set.of(), data, target("onRaw"));
+
+        assertEquals("hello", scenario.slash("raw").option("value", Option.string("hello")).invoke().content());
+        assertEquals("1.2", scenario.autoComplete("raw", "value").invoke().getFirst().getAsString());
+    }
+
+    @Test
+    void commandDataSubcommandTest() {
+        SlashCommandData data = Commands.slash("raw", "Raw").addSubcommands(new SubcommandData("a", "A"), new SubcommandData("b", "B"));
+
+        assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), data, target("onName")));
+        assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), data, Map.of("raw a", target("onName"))));
+        commands.register(Set.of(), data, Map.of("raw a", target("onName"), "raw b", target("onOk")));
+
+        assertEquals("raw a", scenario.slash("raw a").invoke().content());
+        assertEquals("ok", scenario.slash("raw b").invoke().content());
+    }
+
+    @Test
+    void contextCommandTest() {
+        Message message = mock(Message.class);
+        Member member = mock(Member.class);
+        when(message.getContentRaw()).thenReturn("Hello");
+        when(member.getEffectiveName()).thenReturn("Kaktushose");
+        commands.register(Set.of(), Commands.message("Quote"), target("onQuote"));
+        commands.register(Set.of(10L), Commands.user("Greet"), target("onGreet"));
+
+        assertEquals("> Hello", scenario.context("Quote", message).invoke().content());
+        assertEquals("Hi Kaktushose", scenario.context("Greet", member).guild(guild(10L, new ArrayList<>())).invoke().content());
+    }
+
+    @Test
+    void sameNameDifferentTypeTest() {
+        Message message = mock(Message.class);
+        when(message.getContentRaw()).thenReturn("Hello");
+        commands.register(Set.of(), spec("quote", "onOk"));
+        commands.register(Set.of(), Commands.message("quote"), target("onQuote"));
+
+        assertEquals("ok", scenario.slash("quote").invoke().content());
+        assertEquals("> Hello", scenario.context("quote", message).invoke().content());
+        assertTrue(commands.unregister("quote"));
+        assertFalse(commands.isTaken(null, "quote"));
+    }
+
+    @Test
+    void annotatedContextTypeTest() {
+        Message message = mock(Message.class);
+        when(message.getContentRaw()).thenReturn("Hello");
+        User user = mock(User.class);
+        when(user.getName()).thenReturn("Kaktushose");
+
+        assertEquals("message Hello", scenario.context("Same", message).invoke().content());
+        assertEquals("user Kaktushose", scenario.context("Same", user).invoke().content());
     }
 
     @Test
     void sameNameInGuildsTest() {
-        jdaCommands.register(Set.of(10L), command("install", OkHandler.class));
-        jdaCommands.register(Set.of(11L), command("install", FailingHandler.class));
+        commands.register(Set.of(10L), spec("install", "onOk"));
+        commands.register(Set.of(11L), spec("install", "onFail"));
 
         assertEquals("ok", scenario.slash("install").guild(guild(10L, new ArrayList<>())).invoke().content());
         assertEquals(Type.CONTAINER, scenario.slash("install").guild(guild(11L, new ArrayList<>())).invoke().topLevelComponents().getFirst().getType());
@@ -142,10 +242,10 @@ class RuntimeCommandTest {
 
     @Test
     void unregisterGuildTest() {
-        jdaCommands.register(Set.of(10L, 11L), command("install", OkHandler.class));
+        commands.register(Set.of(10L, 11L), spec("install", "onOk"));
 
-        assertTrue(jdaCommands.unregister(10L, "install"));
-        assertFalse(jdaCommands.unregister(10L, "install"));
+        assertTrue(commands.unregister(10L, "install"));
+        assertFalse(commands.unregister(10L, "install"));
 
         assertEquals("ok", scenario.slash("install").guild(guild(11L, new ArrayList<>())).invoke().content());
         assertUnknown(scenario.slash("install").guild(guild(10L, new ArrayList<>())).invoke());
@@ -153,122 +253,74 @@ class RuntimeCommandTest {
 
     @Test
     void unknownCommandTest() {
-        jdaCommands.register(Set.of(), command("install", OkHandler.class));
+        commands.register(Set.of(), spec("install", "onOk"));
 
-        assertTrue(jdaCommands.unregister("install"));
+        assertTrue(commands.unregister("install"));
 
         assertUnknown(scenario.slash("install").invoke());
     }
 
     @Test
     void handlerExceptionTest() {
-        jdaCommands.register(Set.of(), command("install", FailingHandler.class));
+        commands.register(Set.of(), spec("install", "onFail"));
 
         assertEquals(Type.CONTAINER, scenario.slash("install").invoke().topLevelComponents().getFirst().getType());
     }
 
     @Test
     void nameClashTest() {
-        jdaCommands.register(Set.of(10L), command("install", OkHandler.class));
+        commands.register(Set.of(10L), spec("install", "onOk"));
 
-        assertThrows(ConfigurationException.class, () -> jdaCommands.register(Set.of(10L, 11L), command("install", OkHandler.class)));
-        assertThrows(ConfigurationException.class, () -> jdaCommands.register(Set.of(), command("install", OkHandler.class)));
-        assertThrows(ConfigurationException.class, () -> jdaCommands.register(Set.of(), command("fixed", OkHandler.class)));
-        assertThrows(ConfigurationException.class, () -> jdaCommands.register(Set.of(), command("group", OkHandler.class)));
+        assertThrows(ConfigurationException.class, () -> commands.register(Set.of(10L, 11L), spec("install", "onOk")));
+        assertThrows(ConfigurationException.class, () -> commands.register(Set.of(), spec("install", "onOk")));
+        assertThrows(ConfigurationException.class, () -> commands.register(Set.of(), spec("fixed", "onOk")));
+        assertThrows(ConfigurationException.class, () -> commands.register(Set.of(), spec("group", "onOk")));
         assertUnknown(scenario.slash("install").guild(guild(11L, new ArrayList<>())).invoke());
         assertEquals("fixed", scenario.slash("fixed").invoke().content());
     }
 
     @Test
-    void invalidCommandTest() {
-        RuntimeCommand.Option required = new RuntimeCommand.Option(String.class, "required", "Required", false);
-        RuntimeCommand.Option thread = new RuntimeCommand.Option(Thread.class, "thread", "No type adapter", false);
-        RuntimeCommand.Option[] tooMany = Collections.nCopies(26, VERSION).toArray(RuntimeCommand.Option[]::new);
-        List<RuntimeCommand> invalid = List.of(
-                command("Upper", OkHandler.class),
-                command("install", OkHandler.class, VERSION, required),
-                command("install", OkHandler.class, VERSION, VERSION),
-                command("install", OkHandler.class, tooMany)
-        );
+    void globalBeforeGuildClashTest() {
+        commands.register(Set.of(), spec("install", "onOk"));
 
-        for (RuntimeCommand command : invalid) {
-            assertThrows(InvalidDeclarationException.class, () -> jdaCommands.register(Set.of(), command), command.toString());
-            assertFalse(jdaCommands.unregister(command.name()));
-        }
-        assertThrows(ConfigurationException.class, () -> jdaCommands.register(Set.of(), command("install", OkHandler.class, thread)));
-        assertFalse(jdaCommands.unregister("install"));
-        assertThrows(InvalidDeclarationException.class, () -> new RuntimeCommand.Option(Optional.class, "maybe", "Optional", true));
-        assertThrows(InvalidDeclarationException.class, () -> new RuntimeCommand.Option(CommandEvent.class, "event", "Event", false));
+        assertThrows(ConfigurationException.class, () -> commands.register(Set.of(10L), spec("install", "onOk")));
     }
 
     @Test
     void registryTest() {
-        jdaCommands.register(Set.of(10L, 11L), command("install", OkHandler.class));
+        commands.register(Set.of(10L, 11L), spec("install", "onOk"));
 
-        assertTrue(jdaCommands.commands().isTaken(10L, "install"));
-        assertFalse(jdaCommands.commands().isTaken(12L, "install"));
-        assertFalse(jdaCommands.commands().isTaken(null, "install"));
-        assertTrue(jdaCommands.commands().isTaken(null, "group"));
-        assertEquals(1, jdaCommands.commands().entries().stream().filter(entry -> entry.name().equals("install")).count());
-        assertEquals(OkHandler.class, jdaCommands.commands()
-                .find(10L, net.dv8tion.jda.api.interactions.commands.Command.Type.SLASH, "install")
+        assertTrue(commands.isTaken(10L, "install"));
+        assertFalse(commands.isTaken(12L, "install"));
+        assertFalse(commands.isTaken(null, "install"));
+        assertTrue(commands.isTaken(null, "group"));
+        assertEquals(1, commands.entries().stream().filter(entry -> entry.name().equals("install")).count());
+        assertEquals("onOk", commands.find(10L, net.dv8tion.jda.api.interactions.commands.Command.Type.SLASH, "install")
                 .orElseThrow()
                 .definition()
-                .classDescription()
-                .clazz());
-        assertTrue(jdaCommands.commands().find(12L, net.dv8tion.jda.api.interactions.commands.Command.Type.SLASH, "install").isEmpty());
+                .methodDescription()
+                .name());
+        assertTrue(commands.find(12L, net.dv8tion.jda.api.interactions.commands.Command.Type.SLASH, "install").isEmpty());
     }
 
     @Test
-    void controllerTest() {
-        jdaCommands.register(TagController.class, "tag", "Shows the tag", Set.of());
+    void optionsFromMethodTest() {
+        commands.register(Set.of(), new CommandSpec("tag", "Shows the tag", TestController.class, "onShow"));
 
-        assertEquals("1 Kaktushose", scenario.slash("tag show").option("user", Option.string("Kaktushose")).invoke().content());
-        assertEquals("1", scenario.slash("tag show").invoke().content());
-        assertEquals("deleted", scenario.slash("tag admin delete").invoke().content());
-    }
-
-    @Test
-    void contextCommandTest() {
-        Message message = mock(Message.class);
-        when(message.getContentRaw()).thenReturn("Hello");
-        jdaCommands.register(TagController.class, "tag", "Shows the tag", Set.of(10L));
-
-        assertEquals("> Hello", scenario.context("Quote message", message).guild(guild(10L, new ArrayList<>())).invoke().content());
-        assertThrows(ConfigurationException.class, () -> jdaCommands.register(TagController.class, "other", "Shows the tag", Set.of(10L)));
-    }
-
-    @Test
-    void runtimeContextCommandTest() {
-        Message message = mock(Message.class);
-        Member member = mock(Member.class);
-        when(message.getContentRaw()).thenReturn("Hello");
-        when(member.getEffectiveName()).thenReturn("Kaktushose");
-        jdaCommands.register(Set.of(), RuntimeContextCommand.message("Quote", null, QuoteHandler.class));
-        jdaCommands.register(Set.of(), RuntimeContextCommand.user("Greet", null, GreetHandler.class));
-
-        assertEquals("> Hello", scenario.context("Quote", message).invoke().content());
-        assertEquals("Hi Kaktushose", scenario.context("Greet", member).invoke().content());
-        CommandConfig everywhere = CommandConfig.of(config -> config.context(InteractionContextType.GUILD, InteractionContextType.BOT_DM));
-        assertThrows(InvalidDeclarationException.class, () -> jdaCommands.register(Set.of(), RuntimeContextCommand.user("Wave", everywhere, GreetHandler.class)));
-    }
-
-    @Test
-    void autoCompleteTest() {
-        jdaCommands.register(Set.of(), command("install", OkHandler.class, VERSION.withAutoComplete(VersionCompletion.class)));
-        jdaCommands.register(TagController.class, "tag", "Shows the tag", Set.of());
-
-        assertEquals("1.2", scenario.autoComplete("install", "version").invoke().getFirst().getAsString());
-        assertEquals("Kaktushose", scenario.autoComplete("tag show", "user").invoke().getFirst().getAsString());
+        assertEquals("Kaktushose", scenario.slash("tag").option("user", Option.string("Kaktushose")).invoke().content());
+        assertEquals("nobody", scenario.slash("tag").invoke().content());
+        assertEquals("Kaktushose", scenario.autoComplete("tag", "user").invoke().getFirst().getAsString());
     }
 
     @Test
     void localizationTest() {
-        jdaCommands.register(TagController.class, "tag", "Shows the tag", Set.of());
+        commands.register(Set.of(10L), CommandSpec.root("tag", "Tags"), new CommandSpec("tag show", "Shows the tag", TestController.class, "onShow"));
+        commands.register(Set.of(11L), CommandSpec.root("tag", "Tags"), new CommandSpec("tag show", "Shows the tag", TestController.class, "onShow"));
+        List<CommandData> sent = new ArrayList<>();
 
-        jdaCommands.updateGlobalCommands();
+        scenario.jdaCommands().updateGuildCommands(List.of(guild(10L, sent)));
 
-        DataObject show = scenario.command("tag").orElseThrow().toData().getArray("options")
+        DataObject show = sent.getFirst().toData().getArray("options")
                 .stream(DataArray::getObject)
                 .filter(option -> option.getString("name").equals("show"))
                 .findFirst()
@@ -277,23 +329,17 @@ class RuntimeCommandTest {
     }
 
     @Test
-    void controllerComponentTest() {
-        jdaCommands.register(TagController.class, "tag", "Shows the tag", Set.of());
+    void targetClassComponentTest() {
+        commands.register(Set.of(), spec("install", "onAsk"));
 
-        MessageEventReply reply = scenario.slash("tag show").invoke();
+        MessageEventReply reply = scenario.slash("install").invoke();
 
-        assertEquals("confirmed", reply.button(TagController.class, "onConfirm").invoke().content());
+        assertEquals("confirmed", reply.button("onConfirm").invoke().content());
     }
 
     @Test
-    void invalidControllerTest() {
-        assertThrows(InvalidDeclarationException.class, () -> jdaCommands.register(Object.class, "tag", "Shows the tag", Set.of()));
-        assertFalse(jdaCommands.unregister("tag"));
-    }
-
-    @Test
-    void componentTest() {
-        jdaCommands.register(Set.of(), command("install", PageHandler.class));
+    void keyValueStoreTest() {
+        commands.register(Set.of(), spec("install", "onPaged"));
 
         MessageEventReply reply = scenario.slash("install").invoke();
 
@@ -301,31 +347,12 @@ class RuntimeCommandTest {
     }
 
     @Test
-    void handlerComponentTest() {
-        jdaCommands.register(Set.of(), command("install", ConfirmHandler.class));
-
-        MessageEventReply reply = scenario.slash("install").invoke();
-
-        assertEquals("confirmed", reply.button(ConfirmHandler.class, "onConfirm").invoke().content());
-    }
-
-    @Test
-    void contextHandlerComponentTest() {
-        jdaCommands.register(Set.of(), RuntimeContextCommand.message("Quote", null, ConfirmQuoteHandler.class));
-
-        MessageEventReply reply = scenario.context("Quote", mock(Message.class)).invoke();
-
-        assertEquals("confirmed", reply.button(ConfirmQuoteHandler.class, "onConfirm").invoke().content());
-    }
-
-    @Test
     void guildCommandUpdateTest() {
-        CommandConfig global = CommandConfig.of(config -> config.scope(CommandScope.GLOBAL));
-        jdaCommands.register(Set.of(10L), new RuntimeCommand("install", "Install the plugin", List.of(), global, OkHandler.class));
+        commands.register(Set.of(10L), spec("install", "onOk"));
         List<CommandData> first = new ArrayList<>();
         List<CommandData> second = new ArrayList<>();
 
-        jdaCommands.updateGuildCommands(List.of(guild(10L, first), guild(11L, second)));
+        scenario.jdaCommands().updateGuildCommands(List.of(guild(10L, first), guild(11L, second)));
 
         assertEquals(List.of("install"), first.stream().map(CommandData::getName).toList());
         assertTrue(second.isEmpty());
@@ -336,7 +363,7 @@ class RuntimeCommandTest {
     void allGuildsUpdateTest() {
         JDA jda = mock(JDA.class);
         JDACommands own = new TestScenario.Builder(jda, TestController.class).create().jdaCommands();
-        own.register(Set.of(10L, 11L), command("install", OkHandler.class));
+        own.commands().register(Set.of(10L, 11L), spec("install", "onOk"));
         List<CommandData> first = new ArrayList<>();
         List<CommandData> second = new ArrayList<>();
         Guild ten = guild(10L, first);
@@ -371,130 +398,8 @@ class RuntimeCommandTest {
         return guild;
     }
 
-    public static class OkHandler implements Handler {
-        @Override
-        public void handle(CommandEvent event, List<Object> arguments) {
-            event.reply("ok");
-        }
-    }
-
-    public static class EchoHandler implements Handler {
-        @Override
-        public void handle(CommandEvent event, List<Object> arguments) {
-            event.reply(String.valueOf(arguments.getFirst()));
-        }
-    }
-
-    public static class TypeHandler implements Handler {
-        @Override
-        public void handle(CommandEvent event, List<Object> arguments) {
-            event.reply(arguments.getFirst().getClass().getSimpleName());
-        }
-    }
-
-    public static class NameHandler implements Handler {
-        @Override
-        public void handle(CommandEvent event, List<Object> arguments) {
-            event.reply(event.jdaEvent().getFullCommandName());
-        }
-    }
-
-    public static class ConfirmHandler implements Handler {
-        @Override
-        public void handle(CommandEvent event, List<Object> arguments) {
-            event.with().components("onConfirm").reply("confirm?");
-        }
-
-        @Button("Confirm")
-        public void onConfirm(ComponentEvent event) {
-            event.reply("confirmed");
-        }
-    }
-
-    public static class ConfirmQuoteHandler implements RuntimeContextCommand.Handler<Message> {
-        @Override
-        public void handle(CommandEvent event, Message message) {
-            event.with().components("onConfirm").reply("confirm?");
-        }
-
-        @Button("Confirm")
-        public void onConfirm(ComponentEvent event) {
-            event.reply("confirmed");
-        }
-    }
-
-    public static class FailingHandler implements Handler {
-        @Override
-        public void handle(CommandEvent event, List<Object> arguments) {
-            throw new IllegalStateException("broken");
-        }
-    }
-
-    public static class PageHandler implements Handler {
-        @Override
-        public void handle(CommandEvent event, List<Object> arguments) {
-            event.keyValueStore().put("page", 2);
-            event.with().components(Component.button(TestController.class, "onPage")).reply("first");
-        }
-    }
-
-    public static class VersionCompletion implements RuntimeCommand.AutoCompleteHandler {
-        @Override
-        public void handle(AutoCompleteEvent event) {
-            event.replyChoice("1.2", "1.2");
-        }
-    }
-
-    public static class QuoteHandler implements RuntimeContextCommand.Handler<Message> {
-        @Override
-        public void handle(CommandEvent event, Message target) {
-            event.reply("> " + target.getContentRaw());
-        }
-    }
-
-    public static class GreetHandler implements RuntimeContextCommand.Handler<Member> {
-        @Override
-        public void handle(CommandEvent event, Member target) {
-            event.reply("Hi " + target.getEffectiveName());
-        }
-    }
-
-    @RuntimeInteraction
-    @Bundle("runtime")
-    public static class TagController {
-
-        private int executions;
-
-        @Command("show")
-        public void onShow(CommandEvent event, @Param(name = "user",
-                value = "The user to mention",
-                optional = true) Optional<String> user) {
-            executions++;
-            event.with().components("onConfirm").reply(user.map(it -> executions + " " + it).orElse(String.valueOf(executions)));
-        }
-
-        @Command(value = "Quote message", type = net.dv8tion.jda.api.interactions.commands.Command.Type.MESSAGE)
-        public void onQuote(CommandEvent event, Message message) {
-            event.reply("> " + message.getContentRaw());
-        }
-
-        @AutoComplete("onShow")
-        public void onUserComplete(AutoCompleteEvent event) {
-            event.replyChoice("Kaktushose", "Kaktushose");
-        }
-
-        @Button("Confirm")
-        public void onConfirm(ComponentEvent event) {
-            event.reply("confirmed");
-        }
-
-        @Command("admin delete")
-        public void onDelete(CommandEvent event) {
-            event.reply("deleted");
-        }
-    }
-
     @Interaction
+    @Bundle("runtime")
     public static class TestController {
 
         @Command("fixed")
@@ -505,6 +410,107 @@ class RuntimeCommandTest {
         @Command("group sub")
         public void sub(CommandEvent event) {
             event.reply("sub");
+        }
+
+        @Command(value = "Same", type = net.dv8tion.jda.api.interactions.commands.Command.Type.MESSAGE)
+        public void onSameMessage(CommandEvent event, Message message) {
+            event.reply("message " + message.getContentRaw());
+        }
+
+        @Command(value = "Same", type = net.dv8tion.jda.api.interactions.commands.Command.Type.USER)
+        public void onSameUser(CommandEvent event, User user) {
+            event.reply("user " + user.getName());
+        }
+
+        @Command(dynamic = true)
+        public void onOk(CommandEvent event) {
+            event.reply("ok");
+        }
+
+        @Command(dynamic = true)
+        public void onFail(CommandEvent event) {
+            throw new IllegalStateException("broken");
+        }
+
+        @Command(dynamic = true)
+        public void onName(CommandEvent event) {
+            event.reply(event.jdaEvent().getFullCommandName());
+        }
+
+        @Command(dynamic = true)
+        public void onEcho(CommandEvent event, @Param(optional = true) String version) {
+            event.reply(String.valueOf(version));
+        }
+
+        @Command(dynamic = true)
+        public void onCount(CommandEvent event, @Min(1) @Max(10) long count) {
+            event.reply(((Object) count).getClass().getSimpleName());
+        }
+
+        @Command(dynamic = true)
+        public void onShow(CommandEvent event, @Param(name = "user", value = "The user to mention", optional = true) Optional<String> user) {
+            event.reply(user.orElse("nobody"));
+        }
+
+        @AutoComplete("onShow")
+        public void onUserComplete(AutoCompleteEvent event) {
+            event.replyChoice("Kaktushose", "Kaktushose");
+        }
+
+        @Command(dynamic = true)
+        public void onTopic(CommandEvent event, @Param(optional = true) String topic) {
+            event.reply(String.valueOf(topic));
+        }
+
+        @AutoComplete(value = "help", options = "topic")
+        public void onTopicComplete(AutoCompleteEvent event) {
+            event.replyChoice("linux", "linux");
+        }
+
+        @Command(dynamic = true)
+        public void onFlag(CommandEvent event, @Param(optional = true) Boolean flag) {
+            event.reply(String.valueOf(flag));
+        }
+
+        @AutoComplete("flag")
+        public void onFlagComplete(AutoCompleteEvent event) {
+            event.replyChoice("true", "true");
+        }
+
+        @Command(dynamic = true)
+        public void onRaw(CommandEvent event) {
+            event.reply(event.jdaEvent().getOption("value").getAsString());
+        }
+
+        @AutoComplete(value = "onRaw", options = "value")
+        public void onValueComplete(AutoCompleteEvent event) {
+            event.replyChoice("1.2", "1.2");
+        }
+
+        @Command(type = net.dv8tion.jda.api.interactions.commands.Command.Type.MESSAGE, dynamic = true)
+        public void onQuote(CommandEvent event, Message message) {
+            event.reply("> " + message.getContentRaw());
+        }
+
+        @Command(type = net.dv8tion.jda.api.interactions.commands.Command.Type.USER, dynamic = true)
+        public void onGreet(CommandEvent event, Member member) {
+            event.reply("Hi " + member.getEffectiveName());
+        }
+
+        @Command(dynamic = true)
+        public void onAsk(CommandEvent event) {
+            event.with().components("onConfirm").reply("confirm?");
+        }
+
+        @Button("Confirm")
+        public void onConfirm(ComponentEvent event) {
+            event.reply("confirmed");
+        }
+
+        @Command(dynamic = true)
+        public void onPaged(CommandEvent event) {
+            event.keyValueStore().put("page", 2);
+            event.with().components("onPage").reply("first");
         }
 
         @Button("Next page")

@@ -1,0 +1,36 @@
+package io.github.kaktushose.jdac.definitions.interactions.command;
+
+import io.github.kaktushose.jdac.annotations.UnstableApi;
+import org.jspecify.annotations.Nullable;
+
+/// Defines a slash command registered at runtime by its name and description. Its options are the parameters of the
+/// method the [CommandTarget] references.
+///
+/// The name can define sub commands and sub command groups, for example `docs install` or `docs setup linux`. A spec
+/// with only the root name and no target sets the description of the root command of such sub commands.
+///
+/// @param name        the full name of the command
+/// @param description the description of the command
+/// @param target      the [CommandTarget] executing the command or `null` for the root of sub commands
+@UnstableApi
+public record CommandSpec(String name, String description, @Nullable CommandTarget target) {
+
+    /// Creates a new [CommandSpec] executed by the given method.
+    ///
+    /// @param name        the full name of the command
+    /// @param description the description of the command
+    /// @param origin      the [Class] declaring the method
+    /// @param method      the name of the method
+    public CommandSpec(String name, String description, Class<?> origin, String method) {
+        this(name, description, new CommandTarget(origin, method));
+    }
+
+    /// Creates a new [CommandSpec] that sets the description of the root command of sub commands.
+    ///
+    /// @param name        the root name
+    /// @param description the description of the root command
+    /// @return the [CommandSpec]
+    public static CommandSpec root(String name, String description) {
+        return new CommandSpec(name, description, null);
+    }
+}

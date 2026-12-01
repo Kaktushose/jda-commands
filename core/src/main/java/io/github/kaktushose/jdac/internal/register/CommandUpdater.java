@@ -79,6 +79,7 @@ public final class CommandUpdater {
     public void updateGlobalCommands() {
         log.debug("Updating global commands...");
         var commands = commandData(commandRegistry.global(), localizationFunction);
+        commands.addAll(commandRegistry.runtimeGlobal(localizationFunction));
         jdaContext.performTask(jda -> jda.updateCommands().addCommands(commands).queue(), false);
         log.debug("Registered global command(s): {}", commands.stream().map(CommandData::getName).collect(Collectors.toSet()));
     }
@@ -122,8 +123,8 @@ public final class CommandUpdater {
                 guildMapping.get(id).add(command);
             });
         }
-        commandRegistry.byGuild().forEach((id, entries) ->
-                guildMapping.computeIfAbsent(id, _ -> new HashSet<>()).addAll(commandData(entries, localizationFunction)));
+        commandRegistry.runtimeByGuild(localizationFunction).forEach((id, runtime) ->
+                guildMapping.computeIfAbsent(id, _ -> new HashSet<>()).addAll(runtime));
         return guildMapping;
     }
 }

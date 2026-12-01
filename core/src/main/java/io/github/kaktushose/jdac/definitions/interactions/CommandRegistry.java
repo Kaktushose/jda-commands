@@ -4,23 +4,32 @@ import io.github.kaktushose.jdac.annotations.UnstableApi;
 import io.github.kaktushose.jdac.annotations.interactions.CommandScope;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandEntry;
+import io.github.kaktushose.jdac.definitions.interactions.command.CommandSpec;
+import io.github.kaktushose.jdac.definitions.interactions.command.CommandTarget;
+import io.github.kaktushose.jdac.definitions.interactions.command.SlashCommandDefinition;
 import io.github.kaktushose.jdac.exceptions.ConfigurationException;
 import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
 import io.github.kaktushose.jdac.internal.Helpers;
+import io.github.kaktushose.jdac.internal.logging.JDACLogger;
 import io.github.kaktushose.jdac.internal.register.CommandUpdater;
 import net.dv8tion.jda.api.interactions.commands.Command;
+import net.dv8tion.jda.api.interactions.commands.build.CommandData;
+import net.dv8tion.jda.api.interactions.commands.build.OptionData;
+import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
+import net.dv8tion.jda.api.interactions.commands.build.SubcommandData;
 import net.dv8tion.jda.api.interactions.commands.localization.LocalizationFunction;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -31,17 +40,28 @@ import static io.github.kaktushose.jdac.message.placeholder.Entry.entry;
 
 /// Maps the commands known to Discord to the [CommandDefinition]s executing them.
 ///
-/// Commands defined in code are added at startup, their guilds are decided by the
-/// [io.github.kaktushose.jdac.scope.GuildScopeProvider] at every update if their [CommandScope] is
-/// [CommandScope#GUILD]. Commands registered at runtime are stored per guild and root name, global ones per root name.
-/// A root name is either used by global commands or by guild commands, but never by both, and never by a command
-/// defined in code and a command registered at runtime.
+/// Commands defined in code are added at startup. If their [CommandScope] is [CommandScope#GUILD], their guilds are
+/// decided by the [io.github.kaktushose.jdac.scope.GuildScopeProvider] at every update.
+///
+/// Commands registered at runtime are executed by methods annotated with
+/// [`@Command(dynamic = true)`][io.github.kaktushose.jdac.annotations.interactions.Command#dynamic()]. They are stored
+/// per guild and root name, global ones per root name, thus each guild can have its own command with the same name. A
+/// root name of a command type is either used by global commands or by guild commands, but never by both, and never by
+/// a command defined in code and a command registered at runtime.
+///
+/// Registering and unregistering doesn't update the commands at Discord. Make all changes first and then call
+/// [io.github.kaktushose.jdac.JDACommands#updateGuildCommands(Collection)] or
+/// [io.github.kaktushose.jdac.JDACommands#updateGlobalCommands()].
+///
+/// This class is thread safe.
 @UnstableApi
 public final class CommandRegistry {
 
+    private static final Logger log = JDACLogger.getLogger(CommandRegistry.class);
     private static final LocalizationFunction NO_LOCALIZATION = _ -> Map.of();
+    private static final List<Command.Type> TYPES = List.of(Command.Type.SLASH, Command.Type.USER, Command.Type.MESSAGE);
     private final InteractionRegistry interactions;
-    private final Map<Key, List<CommandEntry>> runtime = new ConcurrentHashMap<>();
+    private final Map<Key, Registration> runtime = new ConcurrentHashMap<>();
     private volatile List<CommandEntry> global = List.of();
     private volatile List<CommandEntry> scoped = List.of();
 
@@ -67,57 +87,201 @@ public final class CommandRegistry {
                 .toList();
     }
 
-    private Stream<CommandEntry> annotated() {
-        return Stream.concat(global.stream(), scoped.stream());
+    /// Registers a slash command whose options are the parameters of the methods the [CommandSpec]s reference. All
+    /// specs share one root name and form one command, the names can define sub commands and sub command groups.
+    ///
+    /// The command gets registered for the given guilds or as a global command if no guilds are given.
+    ///
+    /// @param guilds the ids of the guilds to register the command for or an empty [Set] for a global command
+    /// @param specs  the [CommandSpec]s of the command
+    /// @throws InvalidDeclarationException if the specs don't share one root name, if a target isn't a dynamic slash
+    ///                                     command method or if Discord doesn't accept the command
+    /// @throws ConfigurationException      if a command defined in code uses the root name or if a runtime command with
+    ///                                     the same root name is already registered for one of the guilds or in the
+    ///                                     other [CommandScope]
+    public synchronized void register(Set<Long> guilds, CommandSpec... specs) {
+        if (specs.length == 0) {
+            throw new IllegalArgumentException("At least one CommandSpec is required");
+        }
+        String root = specs[0].name().split(" ")[0];
+        String description = null;
+        List<CommandEntry> entries = new ArrayList<>();
+        for (CommandSpec spec : specs) {
+            if (!spec.name().split(" ")[0].equals(root)) {
+                throw new InvalidDeclarationException("runtime-command-root", entry("name", root));
+            }
+            CommandTarget target = spec.target();
+            if (target == null) {
+                if (!spec.name().equals(root) || description != null) {
+                    throw new InvalidDeclarationException("command-spec-root", entry("name", root));
+                }
+                description = spec.description();
+                continue;
+            }
+            CommandDefinition definition = target(target, Command.Type.SLASH);
+            Helpers.checkCommandName(spec.name(), methodName(definition));
+            entries.add(new CommandEntry(spec.name(), spec.description(), Command.Type.SLASH, definition));
+        }
+        if (entries.isEmpty() || (description != null && entries.stream().noneMatch(it -> it.name().contains(" ")))) {
+            throw new InvalidDeclarationException("command-spec-root", entry("name", root));
+        }
+        add(root, Command.Type.SLASH, new Registration(List.copyOf(entries), null, description), guilds);
     }
 
-    /// Adds the given [CommandEntry]s as a runtime command for the given guilds or globally if no guilds are given.
+    /// Registers a command built as JDA [CommandData] and executed by the given method. Use this for commands whose
+    /// options are only known at runtime, the method then only takes a
+    /// [io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent] and reads the options from the event.
+    /// User and message context commands are registered with this method as well, their method takes the target as
+    /// usual.
     ///
-    /// @param name    the root name of the command
-    /// @param entries the [CommandEntry]s of the command
-    /// @param guilds  the ids of the guilds or an empty [Set] for a global command
-    /// @throws InvalidDeclarationException if a slash command doesn't use the name as root name or if Discord doesn't
-    ///                                     accept the commands
-    /// @throws ConfigurationException      if a command defined in code with the same name exists or if a runtime
-    ///                                     command with the same name is already registered for one of the guilds or
-    ///                                     in the other [CommandScope]
-    @ApiStatus.Internal
-    public synchronized void add(String name, List<CommandEntry> entries, Set<Long> guilds) {
-        for (CommandEntry entry : entries) {
-            if (entry.type() == Command.Type.SLASH && !entry.root().equals(name)) {
-                throw new InvalidDeclarationException("runtime-command-root", entry("name", name));
+    /// The [CommandData] is sent to Discord as given, thus contexts, integration types, NSFW and default permissions
+    /// must be set on it. The [`@CommandConfig`][io.github.kaktushose.jdac.annotations.interactions.CommandConfig] of
+    /// the method isn't applied.
+    ///
+    /// The command gets registered for the given guilds or as a global command if no guilds are given.
+    ///
+    /// @param guilds the ids of the guilds to register the command for or an empty [Set] for a global command
+    /// @param data   the [CommandData] of the command, without sub commands
+    /// @param target the [CommandTarget] executing the command
+    /// @throws InvalidDeclarationException if the command has sub commands, if the target isn't a dynamic command
+    ///                                     method of the same command type or if the target of a slash command
+    ///                                     declares options
+    /// @throws ConfigurationException      if a command defined in code uses the name or if a runtime command with the
+    ///                                     same name is already registered for one of the guilds or in the other
+    ///                                     [CommandScope]
+    public synchronized void register(Set<Long> guilds, CommandData data, CommandTarget target) {
+        String description = "";
+        if (data instanceof SlashCommandData slash) {
+            if (!slash.getSubcommands().isEmpty() || !slash.getSubcommandGroups().isEmpty()) {
+                throw new InvalidDeclarationException("command-data-subcommands", entry("name", data.getName()));
             }
+            description = slash.getDescription();
+        }
+        CommandDefinition definition = dataTarget(target, data.getType());
+        CommandEntry entry = new CommandEntry(data.getName(), description, data.getType(), definition);
+        add(entry.root(), data.getType(), new Registration(List.of(entry), copy(data), null), guilds);
+    }
+
+    /// Registers a slash command with sub commands built as JDA [SlashCommandData]. Each sub command is executed by
+    /// the method of its [CommandTarget], those methods only take a
+    /// [io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent] and read the options from the event.
+    ///
+    /// The [SlashCommandData] is sent to Discord as given, thus contexts, integration types, NSFW and default
+    /// permissions must be set on it. The
+    /// [`@CommandConfig`][io.github.kaktushose.jdac.annotations.interactions.CommandConfig] of the methods isn't
+    /// applied.
+    ///
+    /// The command gets registered for the given guilds or as a global command if no guilds are given.
+    ///
+    /// @param guilds  the ids of the guilds to register the command for or an empty [Set] for a global command
+    /// @param data    the [SlashCommandData] of the command
+    /// @param targets the [CommandTarget]s by the full names of the sub commands, every sub command needs exactly
+    ///                one
+    /// @throws InvalidDeclarationException if the targets don't match the sub commands, if a target isn't a dynamic
+    ///                                     slash command method or if it declares options
+    /// @throws ConfigurationException      if a command defined in code uses the name or if a runtime command with the
+    ///                                     same name is already registered for one of the guilds or in the other
+    ///                                     [CommandScope]
+    public synchronized void register(Set<Long> guilds, SlashCommandData data, Map<String, CommandTarget> targets) {
+        Map<String, String> leaves = leaves(data);
+        if (!leaves.keySet().equals(targets.keySet())) {
+            throw new InvalidDeclarationException("command-targets", entry("name", data.getName()),
+                    entry("commands", leaves.keySet()), entry("targets", targets.keySet()));
+        }
+        List<CommandEntry> entries = new ArrayList<>();
+        leaves.forEach((name, description) -> entries.add(
+                new CommandEntry(name, description, Command.Type.SLASH, dataTarget(targets.get(name), Command.Type.SLASH))));
+        add(data.getName(), Command.Type.SLASH, new Registration(List.copyOf(entries), copy(data), null), guilds);
+    }
+
+    private static Map<String, String> leaves(SlashCommandData data) {
+        Map<String, String> leaves = new LinkedHashMap<>();
+        if (data.getSubcommands().isEmpty() && data.getSubcommandGroups().isEmpty()) {
+            leaves.put(data.getName(), data.getDescription());
+        }
+        for (SubcommandData sub : data.getSubcommands()) {
+            leaves.put(String.join(" ", data.getName(), sub.getName()), sub.getDescription());
+        }
+        data.getSubcommandGroups().forEach(group -> group.getSubcommands().forEach(sub ->
+                leaves.put(String.join(" ", data.getName(), group.getName(), sub.getName()), sub.getDescription())));
+        return leaves;
+    }
+
+    private CommandDefinition dataTarget(CommandTarget target, Command.Type type) {
+        CommandDefinition definition = target(target, type);
+        if (definition instanceof SlashCommandDefinition slash && !slash.commandOptions().isEmpty()) {
+            throw new InvalidDeclarationException("command-target-options", entry("method", methodName(definition)));
+        }
+        return definition;
+    }
+
+    private CommandDefinition target(CommandTarget target, Command.Type type) {
+        String method = "%s.%s".formatted(target.origin().getName(), target.method());
+        String id = InteractionDefinition.createDefinitionId(target.origin().getName(), target.method());
+        CommandDefinition definition = interactions.find(CommandDefinition.class, it -> it.definitionId().equals(id))
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new InvalidDeclarationException("command-target", entry("method", method)));
+        if (definition.signature() != null) {
+            throw new InvalidDeclarationException("command-target", entry("method", method));
+        }
+        if (definition.commandType() != type) {
+            throw new InvalidDeclarationException("command-target-type",
+                    entry("method", method), entry("expected", definition.commandType()), entry("actual", type));
+        }
+        return definition;
+    }
+
+    private void add(String root, Command.Type type, Registration registration, Set<Long> guilds) {
+        for (CommandEntry entry : registration.entries()) {
             annotated().filter(it -> clashes(it, entry)).findFirst().ifPresent(existing -> {
                 throw duplicate(entry, existing);
             });
         }
-        runtime.forEach((key, registered) -> {
-            if (key.guild() == null || guilds.isEmpty() || guilds.contains(key.guild())) {
-                registered.stream()
-                        .filter(existing -> key.root().equals(name) || entries.stream().anyMatch(it -> clashes(existing, it)))
-                        .findFirst()
-                        .ifPresent(existing -> {
-                            throw duplicate(entries.getFirst(), existing);
-                        });
-            }
+        Stream<Key> conflicting = guilds.isEmpty()
+                ? runtime.keySet().stream().filter(key -> key.root().equals(root) && key.type() == type)
+                : Stream.concat(Stream.of(new Key(null, root, type)), guilds.stream().map(guild -> new Key(guild, root, type)))
+                        .filter(runtime::containsKey);
+        conflicting.findFirst().ifPresent(key -> {
+            throw duplicate(registration.entries().getFirst(), runtime.get(key).entries().getFirst());
         });
 
-        CommandUpdater.commandData(entries, NO_LOCALIZATION);
-        List<CommandEntry> stored = List.copyOf(entries);
+        data(registration, NO_LOCALIZATION);
         if (guilds.isEmpty()) {
-            runtime.put(new Key(null, name), stored);
+            runtime.put(new Key(null, root, type), registration);
         }
-        guilds.forEach(guild -> runtime.put(new Key(guild, name), stored));
+        guilds.forEach(guild -> runtime.put(new Key(guild, root, type), registration));
+        log.debug("Registered runtime command(s) {} for guild(s) {}",
+                registration.entries().stream().map(CommandEntry::displayName).toList(),
+                guilds.isEmpty() ? "GLOBAL" : guilds);
     }
 
-    /// Removes a runtime command.
+    /// Unregisters every global runtime command with the given root name, including all its sub commands and the
+    /// context commands of that name. Commands defined in code can't be unregistered.
     ///
-    /// @param guild the id of the guild or `null` for a global command
-    /// @param name  the root name of the command
-    /// @return `true` if the command was registered
-    @ApiStatus.Internal
-    public synchronized boolean remove(@Nullable Long guild, String name) {
-        return runtime.remove(new Key(guild, name)) != null;
+    /// @param root the root name of the command
+    /// @return `true` if a global runtime command with the given root name was registered
+    public synchronized boolean unregister(String root) {
+        return remove(null, root);
+    }
+
+    /// Unregisters every runtime command with the given root name for the given guild, including all its sub commands
+    /// and the context commands of that name. The command stays registered for its other guilds. Commands defined in
+    /// code can't be unregistered.
+    ///
+    /// @param guild the id of the guild
+    /// @param root  the root name of the command
+    /// @return `true` if a runtime command with the given root name was registered for the guild
+    public synchronized boolean unregister(long guild, String root) {
+        return remove(guild, root);
+    }
+
+    private boolean remove(@Nullable Long guild, String root) {
+        boolean removed = false;
+        for (Command.Type type : TYPES) {
+            removed |= runtime.remove(new Key(guild, root, type)) != null;
+        }
+        return removed;
     }
 
     /// Attempts to find the [CommandEntry] of an invoked command. Runtime commands of the guild take precedence over
@@ -129,10 +293,16 @@ public final class CommandRegistry {
     /// @return an [Optional] holding the [CommandEntry] or an empty [Optional] if no command was found
     public Optional<CommandEntry> find(@Nullable Long guild, Command.Type type, String name) {
         Predicate<CommandEntry> matches = entry -> entry.type() == type && entry.name().equals(name);
-        Optional<CommandEntry> found = guild == null ? Optional.empty() : runtime(guild).filter(matches).findFirst();
+        String root = type == Command.Type.SLASH ? name.split(" ")[0] : name;
+        Optional<CommandEntry> found = guild == null ? Optional.empty() : runtime(new Key(guild, root, type), matches);
         return found
-                .or(() -> runtime(null).filter(matches).findFirst())
+                .or(() -> runtime(new Key(null, root, type), matches))
                 .or(() -> annotated().filter(matches).findFirst());
+    }
+
+    private Optional<CommandEntry> runtime(Key key, Predicate<CommandEntry> matches) {
+        Registration registration = runtime.get(key);
+        return registration == null ? Optional.empty() : registration.entries().stream().filter(matches).findFirst();
     }
 
     /// Gets the [CommandEntry]s of all commands, the ones defined in code and the ones registered at runtime for any
@@ -140,9 +310,9 @@ public final class CommandRegistry {
     ///
     /// @return an unmodifiable [List] of [CommandEntry]s
     public List<CommandEntry> entries() {
-        Set<List<CommandEntry>> registrations = Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<Registration> registrations = Collections.newSetFromMap(new IdentityHashMap<>());
         registrations.addAll(runtime.values());
-        return Stream.concat(annotated(), registrations.stream().flatMap(Collection::stream)).toList();
+        return Stream.concat(annotated(), registrations.stream().flatMap(it -> it.entries().stream())).toList();
     }
 
     /// Whether a root name is used by a command defined in code, by a global runtime command or by a runtime command of
@@ -153,17 +323,16 @@ public final class CommandRegistry {
     /// @return `true` if the root name is used
     public boolean isTaken(@Nullable Long guild, String root) {
         return annotated().anyMatch(entry -> entry.root().equals(root))
-                || runtime.keySet().stream().anyMatch(key -> key.root().equals(root)
-                && (key.guild() == null || Objects.equals(key.guild(), guild)));
+                || TYPES.stream().anyMatch(type -> runtime.containsKey(new Key(null, root, type))
+                || (guild != null && runtime.containsKey(new Key(guild, root, type))));
     }
 
-    /// Gets the [CommandEntry]s of all global commands, the ones defined in code with [CommandScope#GLOBAL] and the
-    /// global runtime commands.
+    /// Gets the [CommandEntry]s of all commands defined in code with [CommandScope#GLOBAL].
     ///
     /// @return a [List] of [CommandEntry]s
     @ApiStatus.Internal
     public List<CommandEntry> global() {
-        return Stream.concat(global.stream(), runtime(null)).toList();
+        return global;
     }
 
     /// Gets the [CommandEntry]s of all commands defined in code with [CommandScope#GUILD]. Their guilds are decided by
@@ -175,47 +344,111 @@ public final class CommandRegistry {
         return scoped;
     }
 
-    /// Gets the [CommandEntry]s of all runtime guild commands.
+    /// Gets the [CommandData] of all global runtime commands.
     ///
-    /// @return a [Map] of guild ids and the [CommandEntry]s of their commands
+    /// @param localizationFunction the [LocalizationFunction] to set
+    /// @return a [List] of [CommandData]
     @ApiStatus.Internal
-    public Map<Long, List<CommandEntry>> byGuild() {
-        Map<Long, List<CommandEntry>> byGuild = new HashMap<>();
-        runtime.forEach((key, entries) -> {
+    public List<CommandData> runtimeGlobal(LocalizationFunction localizationFunction) {
+        return runtime.entrySet().stream()
+                .filter(entry -> entry.getKey().guild() == null)
+                .flatMap(entry -> data(entry.getValue(), localizationFunction).stream())
+                .toList();
+    }
+
+    /// Gets the [CommandData] of all runtime guild commands.
+    ///
+    /// @param localizationFunction the [LocalizationFunction] to set
+    /// @return a [Map] of guild ids and the [CommandData] of their commands
+    @ApiStatus.Internal
+    public Map<Long, List<CommandData>> runtimeByGuild(LocalizationFunction localizationFunction) {
+        Map<Long, List<CommandData>> byGuild = new HashMap<>();
+        Map<Registration, List<CommandData>> built = new IdentityHashMap<>();
+        runtime.forEach((key, registration) -> {
             if (key.guild() != null) {
-                byGuild.computeIfAbsent(key.guild(), _ -> new ArrayList<>()).addAll(entries);
+                byGuild.computeIfAbsent(key.guild(), _ -> new ArrayList<>())
+                        .addAll(built.computeIfAbsent(registration, it -> data(it, localizationFunction)));
             }
         });
         return byGuild;
     }
 
-    private Stream<CommandEntry> runtime(@Nullable Long guild) {
-        return runtime.entrySet().stream()
-                .filter(entry -> Objects.equals(entry.getKey().guild(), guild))
-                .flatMap(entry -> entry.getValue().stream());
+    private List<CommandData> data(Registration registration, LocalizationFunction localizationFunction) {
+        if (registration.data() != null) {
+            CommandData data = copy(registration.data());
+            data.setLocalizationFunction(localizationFunction);
+            return List.of(data);
+        }
+        Collection<CommandData> data = CommandUpdater.commandData(registration.entries(), localizationFunction);
+        String description = registration.description();
+        try {
+            for (CommandData command : data) {
+                SlashCommandData slash = (SlashCommandData) command;
+                if (description != null) {
+                    slash.setDescription(description);
+                }
+                registration.entries().forEach(entry -> markAutoCompletes(slash, entry));
+            }
+        } catch (IllegalArgumentException e) {
+            throw Helpers.jdaException(e, registration.entries().getFirst().definition());
+        }
+        return List.copyOf(data);
+    }
+
+    private void markAutoCompletes(SlashCommandData data, CommandEntry entry) {
+        Collection<AutoCompleteDefinition> autoCompletes = interactions.find(AutoCompleteDefinition.class, _ -> true);
+        options(data, entry.name()).stream()
+                .filter(option -> option.getType().canSupportChoices() && !option.isAutoComplete() && option.getChoices().isEmpty())
+                .filter(option -> Helpers.findAutoComplete(autoCompletes, entry.name(),
+                        entry.definition().methodDescription().name(), option.getName(), entry.displayName()) != null)
+                .forEach(option -> option.setAutoComplete(true));
+    }
+
+    private static List<OptionData> options(SlashCommandData data, String name) {
+        String[] labels = name.split(" ");
+        return switch (labels.length) {
+            case 1 -> data.getOptions();
+            case 2 -> data.getSubcommands().stream()
+                    .filter(sub -> sub.getName().equals(labels[1]))
+                    .findFirst()
+                    .map(SubcommandData::getOptions)
+                    .orElse(List.of());
+            default -> data.getSubcommandGroups().stream()
+                    .filter(group -> group.getName().equals(labels[1]))
+                    .flatMap(group -> group.getSubcommands().stream())
+                    .filter(sub -> sub.getName().equals(labels[2]))
+                    .findFirst()
+                    .map(SubcommandData::getOptions)
+                    .orElse(List.of());
+        };
+    }
+
+    private static CommandData copy(CommandData data) {
+        return CommandData.fromData(data.toData());
+    }
+
+    private Stream<CommandEntry> annotated() {
+        return Stream.concat(global.stream(), scoped.stream());
     }
 
     private static boolean clashes(CommandEntry command, CommandEntry other) {
-        if (command.type() != other.type()) {
-            return false;
-        }
-        return command.type() == Command.Type.SLASH
-                ? command.root().equals(other.root())
-                : command.name().equals(other.name());
+        return command.type() == other.type() && command.root().equals(other.root());
     }
 
     private static ConfigurationException duplicate(CommandEntry command, CommandEntry duplicate) {
         return new ConfigurationException(
                 "duplicate-commands",
                 entry("display", command.displayName()),
-                entry("command", methodName(command)),
-                entry("duplicate", methodName(duplicate))
+                entry("command", methodName(command.definition())),
+                entry("duplicate", methodName(duplicate.definition()))
         );
     }
 
-    private static String methodName(CommandEntry entry) {
-        return Helpers.methodName(entry.definition().classDescription(), entry.definition().methodDescription());
+    private static String methodName(CommandDefinition definition) {
+        return Helpers.methodName(definition.classDescription(), definition.methodDescription());
     }
 
-    private record Key(@Nullable Long guild, String root) { }
+    private record Key(@Nullable Long guild, String root, Command.Type type) { }
+
+    private record Registration(List<CommandEntry> entries, @Nullable CommandData data, @Nullable String description) { }
 }

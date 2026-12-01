@@ -66,7 +66,9 @@ public record InteractionRegistry(
                 .filter(SlashCommandDefinition.class::isInstance)
                 .map(SlashCommandDefinition.class::cast)
                 .toList();
+        boolean dynamic = commandDefinitions.stream().anyMatch(command -> command.signature() == null);
         autoCompletes.stream()
+                .filter(_ -> !dynamic)
                 .map(AutoCompleteDefinition::rules)
                 .flatMap(Collection::stream)
                 .filter(rule -> commandDefinitions.stream().noneMatch(command ->
@@ -79,30 +81,10 @@ public record InteractionRegistry(
                 definitions.size() - oldSize);
     }
 
-    /// Builds the interactions defined in the given class without registering them. Unlike [#index(Iterable, CommandDefinition.CommandConfig)],
-    /// the class doesn't need to be annotated with [Interaction].
-    ///
-    /// @param clazz               the [ClassDescription] to build the interactions from
-    /// @param globalCommandConfig the global [CommandDefinition.CommandConfig]
-    /// @return the built [InteractionDefinition]s
-    public Collection<InteractionDefinition> build(ClassDescription clazz, CommandDefinition.CommandConfig globalCommandConfig) {
-        return interactionDefinitions(
-                clazz,
-                validators,
-                messageResolver,
-                clazz.findAnnotation(Interaction.class).orElse(null),
-                permissions(clazz),
-                autoCompleteDefinitions(clazz),
-                globalCommandConfig
-        );
-    }
-
-    private static Set<String> permissions(ClassDescription clazz) {
-        return clazz.findAnnotation(Permissions.class).map(value -> Set.of(value.value())).orElseGet(Set::of);
-    }
-
     private Collection<InteractionDefinition> indexInteractionClass(ClassDescription clazz, CommandDefinition.CommandConfig globalCommandConfig, Collection<AutoCompleteDefinition> autoCompletes) {
         var interaction = clazz.annotation(Interaction.class);
+
+        final Set<String> permissions = clazz.findAnnotation(Permissions.class).map(value -> Set.of(value.value())).orElseGet(Set::of);
 
         // index interactions
         return interactionDefinitions(
@@ -110,7 +92,7 @@ public record InteractionRegistry(
                 validators,
                 messageResolver,
                 interaction,
-                permissions(clazz),
+                permissions,
                 autoCompletes,
                 globalCommandConfig
         );
@@ -135,7 +117,7 @@ public record InteractionRegistry(
     private Set<InteractionDefinition> interactionDefinitions(ClassDescription clazz,
                                                               Validators validators,
                                                               MessageResolver messageResolver,
-                                                              @Nullable Interaction interaction,
+                                                              Interaction interaction,
                                                               Set<String> permissions,
                                                               Collection<AutoCompleteDefinition> autocompletes,
                                                               CommandDefinition.CommandConfig globalCommandConfig) {
