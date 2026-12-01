@@ -183,6 +183,47 @@ class RuntimeCommandTest {
     }
 
     @Test
+    void eventOptionTest() {
+        commands.register(Set.of(), Commands.slash("raw", "Raw").addOption(OptionType.INTEGER, "age", "The age"), target("onAge"));
+
+        assertEquals("Integer 5 5", scenario.slash("raw").option("age", Option.integer(5)).invoke().content());
+        assertEquals("missing", scenario.slash("raw").invoke().content());
+    }
+
+    @Test
+    void eventOptionFailureTest() {
+        commands.register(Set.of(), Commands.slash("raw", "Raw").addOption(OptionType.USER, "member", "A member"), target("onMember"));
+
+        MessageEventReply reply = scenario.slash("raw").option("member", Option.user(mock(User.class))).invoke();
+
+        String text = reply.topLevelComponents().getFirst().asContainer().getComponents().stream()
+                .filter(component -> component.getType() == Type.TEXT_DISPLAY)
+                .map(component -> component.asTextDisplay().getContent())
+                .collect(Collectors.joining("\n"));
+        assertTrue(text.contains("Invalid Arguments"), text);
+        assertTrue(text.contains("**/raw** __member__"), text);
+        assertTrue(text.contains("Member"), text);
+        assertFalse(text.contains("Interaction Execution Failed"), text);
+    }
+
+    @Test
+    void eventOptionWithoutPathTest() {
+        commands.register(Set.of(), Commands.slash("raw", "Raw").addOption(OptionType.STRING, "age", "The age"), target("onAge"));
+
+        String text = scenario.slash("raw").option("age", Option.string("old")).invoke().topLevelComponents().getFirst()
+                .asContainer().getComponents().stream()
+                .filter(component -> component.getType() == Type.TEXT_DISPLAY)
+                .map(component -> component.asTextDisplay().getContent())
+                .collect(Collectors.joining("\n"));
+        assertTrue(text.contains("ConfigurationException"), text);
+    }
+
+    @Test
+    void annotatedEventOptionTest() {
+        assertEquals("hello", scenario.slash("echo").option("text", Option.string("hello")).invoke().content());
+    }
+
+    @Test
     void commandDataSubcommandTest() {
         SlashCommandData data = Commands.slash("raw", "Raw").addSubcommands(new SubcommandData("a", "A"), new SubcommandData("b", "B"));
 
@@ -405,6 +446,25 @@ class RuntimeCommandTest {
         @Command("fixed")
         public void fixed(CommandEvent event) {
             event.reply("fixed");
+        }
+
+        @Command("echo")
+        public void fixedOption(CommandEvent event, @Param(optional = true) String text) {
+            event.reply(event.option("text", String.class).orElse("missing"));
+        }
+
+        @Command(dynamic = true)
+        public void onMember(CommandEvent event) {
+            event.deferReply();
+            event.option("member", Member.class);
+            event.reply("adapted");
+        }
+
+        @Command(dynamic = true)
+        public void onAge(CommandEvent event) {
+            event.reply(event.option("age", Integer.class)
+                    .map(age -> age.getClass().getSimpleName() + " " + age + " " + event.option("age", int.class).orElseThrow())
+                    .orElse("missing"));
         }
 
         @Command("group sub")

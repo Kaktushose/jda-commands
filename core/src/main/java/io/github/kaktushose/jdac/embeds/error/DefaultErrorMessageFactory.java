@@ -82,6 +82,11 @@ public class DefaultErrorMessageFactory implements ErrorMessageFactory {
         this.resolver = new ComponentResolver<>(resolver, Container.class);
     }
 
+    private static String simpleName(Type<?> type) {
+        java.lang.reflect.Type reflective = type.container().type();
+        return reflective instanceof Class<?> klass ? klass.getSimpleName() : reflective.getTypeName();
+    }
+
     /// {@inheritDoc}
     @Override
     public MessageTopLevelComponent getTypeAdaptingFailedMessage(ErrorContext context, ConversionResult.Failure<?> failure) {
@@ -93,26 +98,35 @@ public class DefaultErrorMessageFactory implements ErrorMessageFactory {
                 .map(it -> Optional.ofNullable(event.getOption(it.name())))
                 .toList();
 
-        String name = "**%s**".formatted(command.displayName());
+        String name = "**/%s**".formatted(event.getFullCommandName());
         String expected = "N/A";
         String actual = "N/A";
         String raw = "N/A";
-        for (int i = 0; i < commandOptions.size(); i++) {
-            OptionDataDefinition commandOption = commandOptions.get(i);
-            Optional<OptionMapping> optionMapping = optionMappings.get(i);
-            Type<?> into = Type.of(commandOption.declaredType());
-            if (failure.context() != null && into.equals(failure.context().into())) {
-                name = "%s __%s__".formatted(name, commandOption.name());
-                name = "%s %s".formatted(name, commandOptions.subList(i + 1, commandOptions.size())
-                        .stream()
-                        .map(OptionDataDefinition::name)
-                        .collect(Collectors.joining(" ")));
-                expected = commandOption.declaredType().getSimpleName();
-                actual = optionMapping.map(Helpers::humanReadableType).orElse("null");
-                raw = optionMapping.map(OptionMapping::getAsString).orElse("null");
-                break;
-            } else {
-                name = "%s %s".formatted(name, commandOption.name());
+        String option = context.option();
+        if (option != null) {
+            Optional<OptionMapping> optionMapping = Optional.ofNullable(event.getOption(option));
+            name = "%s __%s__".formatted(name, option);
+            expected = failure.context() == null ? "N/A" : simpleName(failure.context().into());
+            actual = optionMapping.map(Helpers::humanReadableType).orElse("null");
+            raw = optionMapping.map(OptionMapping::getAsString).orElse("null");
+        } else {
+            for (int i = 0; i < commandOptions.size(); i++) {
+                OptionDataDefinition commandOption = commandOptions.get(i);
+                Optional<OptionMapping> optionMapping = optionMappings.get(i);
+                Type<?> into = Type.of(commandOption.declaredType());
+                if (failure.context() != null && into.equals(failure.context().into())) {
+                    name = "%s __%s__".formatted(name, commandOption.name());
+                    name = "%s %s".formatted(name, commandOptions.subList(i + 1, commandOptions.size())
+                            .stream()
+                            .map(OptionDataDefinition::name)
+                            .collect(Collectors.joining(" ")));
+                    expected = commandOption.declaredType().getSimpleName();
+                    actual = optionMapping.map(Helpers::humanReadableType).orElse("null");
+                    raw = optionMapping.map(OptionMapping::getAsString).orElse("null");
+                    break;
+                } else {
+                    name = "%s %s".formatted(name, commandOption.name());
+                }
             }
         }
 

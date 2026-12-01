@@ -94,6 +94,7 @@ provider-exception = Provider method "{ $class }#{ $method }" for option data ch
 # Configuration Errors
 resource-not-found = Failed to find resource "{ $resource }".
 io-exception = "Failed to open file.
+option-conversion = The value of option "{ $option }" with type { $optionType } can't be adapted to { $target }. { $message }
 no-type-adapting-path =
     Cannot create OptionData.
     There is no type adapting path to convert from OptionType "{ $optionType }" (underlying type: "{ $source }") to "{ $target }".

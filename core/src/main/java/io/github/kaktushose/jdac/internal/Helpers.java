@@ -325,6 +325,17 @@ public final class Helpers {
     }
 
     public static ErrorContext errorContext(GenericInteractionCreateEvent event, InteractionDefinition definition) {
+        return errorContext(event, definition, null);
+    }
+
+    /// Creates an [ErrorContext] for an option read with
+    /// [io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent#option(String, Class)].
+    ///
+    /// @param event      the [GenericInteractionCreateEvent] in whose execution the error occurred
+    /// @param definition the [InteractionDefinition] of the interaction
+    /// @param option     the name of the option or `null` if the error isn't about such an option
+    /// @return the [ErrorContext]
+    public static ErrorContext errorContext(GenericInteractionCreateEvent event, InteractionDefinition definition, @Nullable String option) {
         return new ErrorContext() {
 
             @Override
@@ -335,6 +346,11 @@ public final class Helpers {
             @Override
             public InteractionDefinition definition() {
                 return definition;
+            }
+
+            @Override
+            public @Nullable String option() {
+                return option;
             }
         };
     }

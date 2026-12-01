@@ -130,7 +130,8 @@ public final class CommandRegistry {
 
     /// Registers a command built as JDA [CommandData] and executed by the given method. Use this for commands whose
     /// options are only known at runtime, the method then only takes a
-    /// [io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent] and reads the options from the event.
+    /// [io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent] and reads the options with
+    /// [io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent#option(String, Class)].
     /// User and message context commands are registered with this method as well, their method takes the target as
     /// usual.
     ///
@@ -164,7 +165,8 @@ public final class CommandRegistry {
 
     /// Registers a slash command with sub commands built as JDA [SlashCommandData]. Each sub command is executed by
     /// the method of its [CommandTarget], those methods only take a
-    /// [io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent] and read the options from the event.
+    /// [io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent] and read the options with
+    /// [io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent#option(String, Class)].
     ///
     /// The [SlashCommandData] is sent to Discord as given, thus contexts, integration types, NSFW and default
     /// permissions must be set on it. The
