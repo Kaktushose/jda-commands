@@ -29,6 +29,7 @@ You can directly inject following classes:
 
 - <JDACommands>
 - <Definitions>
+- <CommandRegistry>
 - <JDA> (the instance bound to this interaction)
 - <I18n>
 - <MessageResolver>
