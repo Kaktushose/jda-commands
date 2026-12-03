@@ -566,6 +566,56 @@ class RuntimeCommandTest {
     }
 
     @Test
+    void commandLimitTest() {
+        Bot bot = bot();
+        for (int i = 0; i < Commands.MAX_MESSAGE_COMMANDS; i++) {
+            bot.jdac().commands().register(Set.of(10L), Commands.message("Quote " + i), target("onQuote"));
+        }
+
+        assertThrows(ConfigurationException.class,
+                () -> bot.jdac().commands().register(Set.of(10L), Commands.message("Quote"), target("onQuote")));
+        bot.jdac().commands().register(Set.of(11L), Commands.message("Quote"), target("onQuote"));
+    }
+
+    @Test
+    void failedGuildUpdateDoesNotStopOthersTest() {
+        Bot bot = bot();
+        CommandListUpdateAction failing = mock(CommandListUpdateAction.class);
+        when(failing.addCommands(anyCollection())).thenThrow(new IllegalArgumentException("too many commands"));
+        when(bot.ten().updateCommands()).thenReturn(failing);
+
+        bot.jdac().commands().register(Set.of(10L, 11L), spec("install", "onOk"));
+
+        bot.jdac().updateGuildCommands(List.of(bot.ten(), bot.eleven()));
+
+        assertEquals(List.of("install"), names(bot.sentEleven()));
+    }
+
+    @Test
+    void globalCommandLimitTest() {
+        Bot bot = bot();
+        for (int i = 1; i < Commands.MAX_MESSAGE_COMMANDS; i++) {
+            bot.jdac().commands().register(Set.of(), Commands.message("Quote " + i), target("onQuote"));
+        }
+
+        assertThrows(ConfigurationException.class,
+                () -> bot.jdac().commands().register(Set.of(), Commands.message("Quote"), target("onQuote")));
+    }
+
+    @Test
+    void failedGlobalUpdateDoesNotStopGuildsTest() {
+        Bot bot = bot();
+        when(bot.jda().updateCommands()).thenThrow(new IllegalArgumentException("too many commands"));
+        CommandSession session = bot.jdac().commands().session();
+        session.register(Set.of(), spec("install", "onOk"));
+        session.register(Set.of(10L), spec("docs", "onOk"));
+
+        assertThrows(IllegalArgumentException.class, session::close);
+
+        assertEquals(List.of("docs"), names(bot.sentTen()));
+    }
+
+    @Test
     void staticGuildCommandsUpdateEveryGuildTest() {
         Bot bot = bot(builder -> builder.commandConfig(new CommandDefinition.CommandConfig(new InteractionContextType[0],
                 new IntegrationType[0], CommandScope.GUILD, false, new Permission[0])));

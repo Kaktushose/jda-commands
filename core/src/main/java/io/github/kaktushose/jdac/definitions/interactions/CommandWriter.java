@@ -30,7 +30,8 @@ public interface CommandWriter {
     ///                                     command method or if Discord doesn't accept the command
     /// @throws ConfigurationException      if a command defined in code uses the root name or if a runtime command with
     ///                                     the same root name is already registered for one of the guilds or in the
-    ///                                     other [CommandScope]
+    ///                                     other [CommandScope], or if the command would exceed the
+    ///                                     number of commands Discord allows per guild or globally
     void register(Set<Long> guilds, CommandSpec... specs);
 
     /// Registers a command built as JDA [CommandData] and executed by the given method. Use this for commands whose
@@ -54,7 +55,8 @@ public interface CommandWriter {
     ///                                     declares options
     /// @throws ConfigurationException      if a command defined in code uses the name or if a runtime command with the
     ///                                     same name is already registered for one of the guilds or in the other
-    ///                                     [CommandScope]
+    ///                                     [CommandScope], or if the command would exceed the
+    ///                                     number of commands Discord allows per guild or globally
     void register(Set<Long> guilds, CommandData data, CommandTarget target);
 
     /// Registers a slash command with sub commands built as JDA [SlashCommandData]. Each sub command is executed by
@@ -77,7 +79,8 @@ public interface CommandWriter {
     ///                                     slash command method or if it declares options
     /// @throws ConfigurationException      if a command defined in code uses the name or if a runtime command with the
     ///                                     same name is already registered for one of the guilds or in the other
-    ///                                     [CommandScope]
+    ///                                     [CommandScope], or if the command would exceed the
+    ///                                     number of commands Discord allows per guild or globally
     void register(Set<Long> guilds, SlashCommandData data, Map<String, CommandTarget> targets);
 
     /// Unregisters every global runtime command with the given root name, including all its sub commands and the

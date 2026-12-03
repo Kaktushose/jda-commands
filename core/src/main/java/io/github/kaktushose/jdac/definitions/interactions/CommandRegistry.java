@@ -14,6 +14,7 @@ import io.github.kaktushose.jdac.internal.logging.JDACLogger;
 import io.github.kaktushose.jdac.internal.register.CommandUpdater;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.build.CommandData;
+import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import net.dv8tion.jda.api.interactions.commands.build.OptionData;
 import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
 import net.dv8tion.jda.api.interactions.commands.build.SubcommandData;
@@ -35,6 +36,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static io.github.kaktushose.jdac.message.placeholder.Entry.entry;
@@ -298,6 +300,8 @@ public final class CommandRegistry implements CommandWriter {
             throw duplicate(registration.entries().getFirst(), runtime.get(key).entries().getFirst());
         });
 
+        checkLimit(root, type, guilds);
+
         data(registration, NO_LOCALIZATION);
         if (guilds.isEmpty()) {
             runtime.put(new Key(null, root, type), registration);
@@ -307,6 +311,36 @@ public final class CommandRegistry implements CommandWriter {
         log.debug("Registered runtime command(s) {} for guild(s) {}",
                 registration.entries().stream().map(CommandEntry::displayName).toList(),
                 guilds.isEmpty() ? "GLOBAL" : guilds);
+    }
+
+    private void checkLimit(String root, Command.Type type, Set<Long> guilds) {
+        int limit = switch (type) {
+            case SLASH -> Commands.MAX_SLASH_COMMANDS;
+            case USER -> Commands.MAX_USER_COMMANDS;
+            case MESSAGE -> Commands.MAX_MESSAGE_COMMANDS;
+            default -> Integer.MAX_VALUE;
+        };
+        if (guilds.isEmpty()) {
+            long annotatedRoots = global.stream().filter(entry -> entry.type() == type).map(CommandEntry::root).distinct().count();
+            long runtimeRoots = runtime.keySet().stream().filter(key -> key.guild() == null && key.type() == type).count();
+            if (annotatedRoots + runtimeRoots >= limit) {
+                throw limitReached(root, type, "global", limit);
+            }
+            return;
+        }
+        Map<Long, Long> rootsByGuild = runtime.keySet().stream()
+                .filter(key -> key.guild() != null && key.type() == type)
+                .collect(Collectors.groupingBy(Key::guild, Collectors.counting()));
+        for (long guild : guilds) {
+            if (rootsByGuild.getOrDefault(guild, 0L) >= limit) {
+                throw limitReached(root, type, "guild " + guild, limit);
+            }
+        }
+    }
+
+    private static ConfigurationException limitReached(String root, Command.Type type, String scope, int limit) {
+        return new ConfigurationException("command-limit",
+                entry("name", root), entry("type", type), entry("scope", scope), entry("limit", limit));
     }
 
     @Override

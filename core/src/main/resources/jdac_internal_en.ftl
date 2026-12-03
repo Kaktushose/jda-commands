@@ -61,6 +61,7 @@ command-target-type = Method "{ $method }" defines a { $expected } command, but 
 command-target-options = Method "{ $method }" declares options, but the registered CommandData defines its own. Register it with a CommandSpec instead.
 command-data-subcommands = The runtime command "{ $name }" has sub commands. Register it with a target for each sub command instead.
 command-targets = The targets of the runtime command "{ $name }" don't match its commands. Commands: { $commands }, targets: { $targets }.
+command-limit = The runtime command "{ $name }" can't be registered: the { $scope } commands already reach the limit of { $limit } { $type } commands Discord allows.
 command-spec-root = Only the root of the runtime command "{ $name }" may be registered without a target, once and together with its sub commands.
 no-validator-found = No Validator implementation found for annotation "{ $annotation }" used at parameter "{ $parameter }".
 validator-type-not-supported =

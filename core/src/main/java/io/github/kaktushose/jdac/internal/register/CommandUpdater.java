@@ -90,7 +90,9 @@ public final class CommandUpdater {
     }
 
     /// Sends the guild commands to Discord. Updates are built and queued one after another, thus an update built from
-    /// an older state of the [CommandRegistry] is never sent after a newer one.
+    /// an older state of the [CommandRegistry] is never sent after a newer one. If JDA refuses the commands of a guild,
+    /// for example because the [GuildScopeProvider] assigns more commands than Discord allows, the error is logged and
+    /// the other guilds are still updated. This applies at startup as well.
     ///
     /// @param guilds the guilds to update or `null` to update every cached guild
     public void updateGuildCommands(@Nullable Collection<Guild> guilds) {
@@ -110,8 +112,12 @@ public final class CommandUpdater {
                 log.debug("Updating guild commands for guild: {}", guild);
                 var commands = guildMapping.getOrDefault(guild.getIdLong(), Collections.emptySet());
 
-                guild.updateCommands().addCommands(commands).queue();
-                log.debug("Registered guild command(s) {} for {}", commands.stream().map(CommandData::getName).collect(Collectors.toSet()), guild);
+                try {
+                    guild.updateCommands().addCommands(commands).queue();
+                    log.debug("Registered guild command(s) {} for {}", commands.stream().map(CommandData::getName).collect(Collectors.toSet()), guild);
+                } catch (IllegalArgumentException e) {
+                    log.error("Couldn't update the commands of {}", guild, e);
+                }
             });
         }
     }
@@ -129,14 +135,15 @@ public final class CommandUpdater {
         }
     }
 
-    /// Sends the global commands if they changed and the guild commands of every changed guild to Discord.
+    /// Sends the guild commands of every changed guild and then the global commands if they changed to Discord. A guild
+    /// whose update fails is logged and doesn't stop the others.
     ///
     /// @param changes the [CommandRegistry.Changes] to send
     public void update(CommandRegistry.Changes changes) {
+        updateGuildCommandsById(changes.guilds());
         if (changes.global()) {
             updateGlobalCommands();
         }
-        updateGuildCommandsById(changes.guilds());
     }
 
     /// Sends the guild commands of the guilds with the given ids to Discord. Ids of guilds that aren't in the guild
