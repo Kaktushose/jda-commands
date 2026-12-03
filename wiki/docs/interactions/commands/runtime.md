@@ -52,9 +52,24 @@ A <CommandSpec> defines a slash command by its name and description and referenc
 
 ```java
 CommandTarget target = CommandTarget.of(TagCommand.class, "onTag");
-jdaCommands.commands().register(Set.of(guild.getIdLong()), new CommandSpec(tag.name(), tag.description(), target));
-jdaCommands.updateGuildCommands(List.of(guild));
+try (GuildCommandSession session = jdaCommands.commands().session(guild.getIdLong())) {
+    session.register(new CommandSpec(tag.name(), tag.description(), target));
+}
 ```
+
+Closing the session sends the commands of the guild to Discord, see [Updating Commands](#updating-commands).
+
+Registering will throw an <InvalidDeclarationException> or a <io.github.kaktushose.jdac.exceptions.ConfigurationException> if
+
+- Discord wouldn't accept the command, for example because of an invalid name or too many options
+- the specs don't share one root name or the root spec is used more than once or without sub commands
+- a command built as <net.dv8tion.jda.api.interactions.commands.build.CommandData> with sub commands gets a single
+  target or the targets don't match its sub commands
+- the target isn't a dynamic command method or has another command type than the registered command
+- the target of a command built as <net.dv8tion.jda.api.interactions.commands.build.CommandData> declares options
+- no type adapter exists for one of the option types
+- a command defined in code with the same name exists
+- a runtime command with the same name is already registered for one of the guilds or in the other <CommandScope>
 
 ### Sub Commands
 The name of a <CommandSpec> can define sub commands and sub command groups, just like the name of an annotated command.
@@ -136,25 +151,40 @@ other guilds. Global commands are unregistered with <CommandRegistry#unregister(
 all commands, the ones defined in code and the ones registered at runtime.
 
 ## Updating Commands
-Registering and unregistering doesn't update the commands at Discord. Make all your changes first and then call
-<JDACommands#updateGuildCommands(Collection)> or <JDACommands#updateGlobalCommands()>. If you move a command to other
-guilds, you also have to update the guilds it was removed from.
-
-Registering will throw an <InvalidDeclarationException> or a <io.github.kaktushose.jdac.exceptions.ConfigurationException> if
-
-- Discord wouldn't accept the command, for example because of an invalid name or too many options
-- the specs don't share one root name or the root spec is used more than once or without sub commands
-- a command built as <net.dv8tion.jda.api.interactions.commands.build.CommandData> with sub commands gets a single
-  target or the targets don't match its sub commands
-- the target isn't a dynamic command method or has another command type than the registered command
-- the target of a command built as <net.dv8tion.jda.api.interactions.commands.build.CommandData> declares options
-- no type adapter exists for one of the option types
-- a command defined in code with the same name exists
-- a runtime command with the same name is already registered for one of the guilds or in the other <CommandScope>
+Registering and unregistering doesn't update the commands at Discord right away. Discord limits how often the commands
+of a guild can be created, thus JDA-Commands records which guilds changed and updates each changed guild once, when a
+session is closed or an update method is called.
 
 ??? tip "Unregistered Commands"
     Until the commands are updated, users can still execute an unregistered command. JDA-Commands will then reply
     with the <ErrorMessageFactory#getTimedOutComponentMessage(GenericInteractionCreateEvent)>.
+
+### Sessions
+A <CommandSession> records its own changes. Closing it sends one update for every guild it changed and one for the
+global commands if they changed. <CommandSession#flush()> sends the changes without closing the session.
+
+```java
+try (CommandSession session = jdaCommands.commands().session()) {
+    session.register(Set.of(guildA, guildB), new CommandSpec("karma", "Shows the karma", target));
+    session.register(Set.of(), new CommandSpec("docs install", "How to install", docs));
+    session.unregister(guildC, "honor");
+}
+```
+
+A <GuildCommandSession> is bound to one guild, get it with <CommandRegistry#session(long)>.
+
+Both kinds of sessions are meant to be used by one thread.
+
+### Without a Session
+Changes made directly at the <CommandRegistry> are recorded as well:
+
+- <JDACommands#updateGuildCommands()> updates every guild whose runtime commands changed. If commands defined in code
+  use <CommandScope#GUILD>, it updates every guild instead, because the
+  <io.github.kaktushose.jdac.scope.GuildScopeProvider> may assign them to other guilds than before.
+- <JDACommands#updateGuildCommands(Collection)> updates the given guilds.
+- <JDACommands#updateGlobalCommands()> updates the global commands.
+
+Guilds that aren't cached yet are updated by the next <JDACommands#updateGuildCommands()>.
 
 ## Auto Complete
 [Auto complete](slash.md#auto-complete) works like for annotated commands. Reference the command by the name of its

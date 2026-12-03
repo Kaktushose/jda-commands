@@ -7,9 +7,13 @@ import io.github.kaktushose.jdac.annotations.i18n.Bundle;
 import io.github.kaktushose.jdac.annotations.interactions.AutoComplete;
 import io.github.kaktushose.jdac.annotations.interactions.Button;
 import io.github.kaktushose.jdac.annotations.interactions.Command;
+import io.github.kaktushose.jdac.annotations.interactions.CommandScope;
 import io.github.kaktushose.jdac.annotations.interactions.Interaction;
 import io.github.kaktushose.jdac.annotations.interactions.Param;
 import io.github.kaktushose.jdac.definitions.interactions.CommandRegistry;
+import io.github.kaktushose.jdac.definitions.interactions.CommandSession;
+import io.github.kaktushose.jdac.definitions.interactions.GuildCommandSession;
+import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandSpec;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandTarget;
 import io.github.kaktushose.jdac.dispatching.events.interactions.AutoCompleteEvent;
@@ -20,12 +24,15 @@ import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
 import io.github.kaktushose.jdac.testing.invocation.commands.SlashCommandInvocation.Option;
 import io.github.kaktushose.jdac.testing.reply.MessageEventReply;
 import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.components.Component.Type;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.interactions.DiscordLocale;
+import net.dv8tion.jda.api.interactions.IntegrationType;
+import net.dv8tion.jda.api.interactions.InteractionContextType;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.CommandData;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
@@ -44,6 +51,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -53,6 +61,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class RuntimeCommandTest {
@@ -400,26 +411,198 @@ class RuntimeCommandTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void changedGuildsUpdateTest() {
+        Bot bot = bot();
+        bot.jdac().commands().register(Set.of(10L, 11L), spec("install", "onOk"));
+
+        bot.jdac().updateGuildCommands();
+
+        assertEquals(List.of("install"), names(bot.sentTen()));
+        assertEquals(List.of("install"), names(bot.sentEleven()));
+    }
+
+    @Test
+    void sessionUpdatesEachChangedGuildOnceTest() {
+        Bot bot = bot();
+        bot.jdac().commands().register(Set.of(10L), spec("tag", "onOk"));
+
+        try (CommandSession session = bot.jdac().commands().session()) {
+            session.register(Set.of(10L, 11L), spec("install", "onOk"));
+            session.register(Set.of(10L), spec("docs", "onOk"));
+            assertTrue(session.unregister(10L, "tag"));
+        }
+
+        verify(bot.ten(), times(1)).updateCommands();
+        verify(bot.eleven(), times(1)).updateCommands();
+        verify(bot.jda(), times(1)).updateCommands();
+        assertEquals(Set.of("install", "docs"), Set.copyOf(names(bot.sentTen())));
+        assertEquals(List.of("install"), names(bot.sentEleven()));
+    }
+
+    @Test
+    void sessionWithoutChangesSendsNothingTest() {
+        Bot bot = bot();
+
+        try (CommandSession session = bot.jdac().commands().session()) {
+            assertFalse(session.unregister(10L, "install"));
+        }
+
+        verify(bot.ten(), never()).updateCommands();
+        verify(bot.eleven(), never()).updateCommands();
+        verify(bot.jda(), times(1)).updateCommands();
+    }
+
+    @Test
+    void sessionUpdatesGlobalCommandsTest() {
+        Bot bot = bot();
+
+        try (CommandSession session = bot.jdac().commands().session()) {
+            session.register(Set.of(), spec("install", "onOk"));
+        }
+
+        verify(bot.jda(), times(2)).updateCommands();
+        verify(bot.ten(), never()).updateCommands();
+        verify(bot.eleven(), never()).updateCommands();
+    }
+
+    @Test
+    void failedRegisterIsNotRecordedTest() {
+        Bot bot = bot();
+
+        bot.jdac().commands().register(Set.of(10L), spec("install", "onOk"));
+
+        try (CommandSession session = bot.jdac().commands().session()) {
+            assertThrows(InvalidDeclarationException.class, () -> session.register(Set.of(11L), spec("docs", "missing")));
+            assertThrows(ConfigurationException.class, () -> session.register(Set.of(10L, 11L), spec("install", "onOk")));
+        }
+
+        verify(bot.ten(), never()).updateCommands();
+        verify(bot.eleven(), never()).updateCommands();
+    }
+
+    @Test
+    void closedSessionTest() {
+        Bot bot = bot();
+        CommandSession session = bot.jdac().commands().session();
+        session.register(Set.of(10L), spec("install", "onOk"));
+
+        session.close();
+        session.close();
+
+        verify(bot.ten(), times(1)).updateCommands();
+        assertThrows(IllegalStateException.class, () -> session.register(Set.of(11L), spec("docs", "onOk")));
+        assertThrows(IllegalStateException.class, () -> session.unregister(10L, "install"));
+        assertThrows(IllegalStateException.class, session::flush);
+    }
+
+    @Test
+    void sessionFlushTest() {
+        Bot bot = bot();
+
+        try (CommandSession session = bot.jdac().commands().session()) {
+            session.register(Set.of(10L), spec("install", "onOk"));
+            session.flush();
+            verify(bot.ten(), times(1)).updateCommands();
+
+            session.register(Set.of(11L), spec("install", "onOk"));
+        }
+
+        verify(bot.ten(), times(1)).updateCommands();
+        verify(bot.eleven(), times(1)).updateCommands();
+    }
+
+    @Test
+    void guildSessionTest() {
+        Bot bot = bot();
+
+        try (GuildCommandSession session = bot.jdac().commands().session(10L)) {
+            session.register(spec("install", "onOk"));
+            session.register(spec("docs", "onOk"));
+            assertTrue(session.unregister("docs"));
+        }
+
+        verify(bot.ten(), times(1)).updateCommands();
+        verify(bot.eleven(), never()).updateCommands();
+        assertEquals(List.of("install"), names(bot.sentTen()));
+    }
+
+    @Test
+    void sessionChangesAreNotSentAgainTest() {
+        Bot bot = bot();
+        try (CommandSession session = bot.jdac().commands().session()) {
+            session.register(Set.of(10L), spec("install", "onOk"));
+        }
+
+        bot.jdac().updateGuildCommands();
+
+        verify(bot.ten(), times(1)).updateCommands();
+    }
+
+    @Test
+    void registryChangesAreSentOnceTest() {
+        Bot bot = bot();
+        bot.jdac().commands().register(Set.of(10L), spec("install", "onOk"));
+
+        bot.jdac().updateGuildCommands();
+        bot.jdac().updateGuildCommands();
+
+        verify(bot.ten(), times(1)).updateCommands();
+        verify(bot.eleven(), never()).updateCommands();
+    }
+
+    @Test
+    void uncachedGuildIsUpdatedLaterTest() {
+        Bot bot = bot();
+        bot.jdac().commands().register(Set.of(12L), spec("install", "onOk"));
+        bot.jdac().updateGuildCommands();
+
+        List<CommandData> sent = new ArrayList<>();
+        Guild twelve = guild(12L, sent);
+        when(bot.cache().getElementById(12L)).thenReturn(twelve);
+        bot.jdac().updateGuildCommands();
+
+        assertEquals(List.of("install"), names(sent));
+    }
+
+    @Test
+    void staticGuildCommandsUpdateEveryGuildTest() {
+        Bot bot = bot(builder -> builder.commandConfig(new CommandDefinition.CommandConfig(new InteractionContextType[0],
+                new IntegrationType[0], CommandScope.GUILD, false, new Permission[0])));
+
+        bot.jdac().updateGuildCommands();
+
+        verify(bot.ten(), times(1)).updateCommands();
+        verify(bot.eleven(), times(1)).updateCommands();
+    }
+
+    private static Bot bot() {
+        return bot(_ -> {});
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Bot bot(Consumer<TestScenario.Builder> configure) {
         JDA jda = mock(JDA.class);
-        JDACommands own = new TestScenario.Builder(jda, TestController.class).create().jdaCommands();
-        own.commands().register(Set.of(10L, 11L), spec("install", "onOk"));
-        List<CommandData> first = new ArrayList<>();
-        List<CommandData> second = new ArrayList<>();
-        Guild ten = guild(10L, first);
-        Guild eleven = guild(11L, second);
+        TestScenario.Builder builder = new TestScenario.Builder(jda, TestController.class);
+        configure.accept(builder);
+        JDACommands own = builder.create().jdaCommands();
+        List<CommandData> sentTen = new ArrayList<>();
+        List<CommandData> sentEleven = new ArrayList<>();
+        Guild ten = guild(10L, sentTen);
+        Guild eleven = guild(11L, sentEleven);
         SnowflakeCacheView<Guild> cache = mock(SnowflakeCacheView.class);
-        when(cache.stream()).thenReturn(Stream.of(ten, eleven));
+        when(cache.stream()).then(_ -> Stream.of(ten, eleven));
         when(cache.getElementById(10L)).thenReturn(ten);
         when(cache.getElementById(11L)).thenReturn(eleven);
         when(jda.getGuildCache()).thenReturn(cache);
-
-        own.updateGuildCommands();
-
-        assertEquals(List.of("install"), first.stream().map(CommandData::getName).toList());
-        assertEquals(List.of("install"), second.stream().map(CommandData::getName).toList());
+        return new Bot(jda, own, cache, ten, eleven, sentTen, sentEleven);
     }
+
+    private static List<String> names(List<CommandData> commands) {
+        return commands.stream().map(CommandData::getName).toList();
+    }
+
+    private record Bot(JDA jda, JDACommands jdac, SnowflakeCacheView<Guild> cache, Guild ten, Guild eleven,
+                       List<CommandData> sentTen, List<CommandData> sentEleven) { }
 
     private static void assertUnknown(MessageEventReply reply) {
         String text = reply.topLevelComponents().getFirst().asContainer().getComponents().stream()
