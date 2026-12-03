@@ -169,7 +169,8 @@ public final class JDACommands {
         updater.updateChangedGuildCommands();
     }
 
-    /// Updates all slash commands that are registered with [CommandScope#GUILD] for the given [Guild]s.
+    /// Updates the guild commands of the given [Guild]s, the ones defined in code with [CommandScope#GUILD] and the ones
+    /// registered at runtime. The given guilds count as updated, their recorded runtime changes are cleared.
     ///
     /// @param guilds a [Collection] of guilds to update.
     public void updateGuildCommands(Collection<Guild> guilds) {
