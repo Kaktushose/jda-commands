@@ -105,6 +105,25 @@ public final class CommandUpdater {
         });
     }
 
+    /// Sends the guild commands of the guilds with the given ids to Discord. Ids of guilds that aren't in the guild
+    /// cache are skipped, the next update of all guilds covers them.
+    ///
+    /// @param ids the ids of the guilds to update
+    public void updateGuildCommandsById(Set<Long> ids) {
+        List<Guild> guilds = new ArrayList<>();
+        for (long id : ids) {
+            Guild guild = jdaContext.getGuildCache().getElementById(id);
+            if (guild == null) {
+                log.debug("Skipping command update for guild {}, it isn't cached", id);
+            } else {
+                guilds.add(guild);
+            }
+        }
+        if (!guilds.isEmpty()) {
+            updateGuildCommands(guilds);
+        }
+    }
+
     private Map<Long, Set<CommandData>> getGuildMapping() {
         var commands = commandData(commandRegistry.scoped(), localizationFunction);
         log.debug("Interactions eligible for registration: {}", commands.stream().map(CommandData::getName).collect(Collectors.toSet()));
