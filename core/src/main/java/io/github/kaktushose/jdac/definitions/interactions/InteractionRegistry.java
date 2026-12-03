@@ -24,6 +24,7 @@ import org.slf4j.Logger;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /// Central registry for all [InteractionDefinition]s.
 @UnstableApi
@@ -66,9 +67,12 @@ public record InteractionRegistry(
                 .filter(SlashCommandDefinition.class::isInstance)
                 .map(SlashCommandDefinition.class::cast)
                 .toList();
-        boolean dynamic = commandDefinitions.stream().anyMatch(command -> command.signature() == null);
+        Set<String> dynamicClasses = commandDefinitions.stream()
+                .filter(command -> command.signature() == null)
+                .map(command -> command.classDescription().name())
+                .collect(Collectors.toSet());
         autoCompletes.stream()
-                .filter(_ -> !dynamic)
+                .filter(autoComplete -> !dynamicClasses.contains(autoComplete.classDescription().name()))
                 .map(AutoCompleteDefinition::rules)
                 .flatMap(Collection::stream)
                 .filter(rule -> commandDefinitions.stream().noneMatch(command ->

@@ -195,6 +195,10 @@ method, for example `@AutoComplete("onTag")`, or by the name it gets registered 
 <net.dv8tion.jda.api.interactions.commands.build.CommandData> need `setAutoComplete(true)`, because the data is sent as
 given.
 
+At startup, JDA-Commands warns about auto complete rules that match no command. Rules declared in a class with a dynamic
+command are left out, because they can refer to names that are only registered at runtime. Reference a runtime command
+by its method name, or declare its auto complete in the class of its method, to avoid the warning.
+
 ## Localization
 Runtime commands are [localized](localization.md) like annotated commands, the <Bundle> of the class declaring the
 method is used. Keep in mind that the localization keys contain the name passed at registration, for example
