@@ -52,8 +52,8 @@ A <CommandSpec> defines a slash command by its name and description and referenc
 
 ```java
 CommandTarget target = CommandTarget.of(TagCommand.class, "onTag");
-try (GuildCommandSession session = jdaCommands.commands().session(guild.getIdLong())) {
-    session.register(new CommandSpec(tag.name(), tag.description(), target));
+try (CommandSession session = jdaCommands.commands().session()) {
+    session.register(Set.of(guild.getIdLong()), new CommandSpec(tag.name(), tag.description(), target));
 }
 ```
 
@@ -171,9 +171,10 @@ try (CommandSession session = jdaCommands.commands().session()) {
 }
 ```
 
-A <GuildCommandSession> is bound to one guild, get it with <CommandRegistry#session(long)>.
+A session is meant to be used by one thread.
 
-Both kinds of sessions are meant to be used by one thread.
+The <CommandRegistry> and the <CommandSession> both implement <CommandWriter>, thus code that registers commands can
+take either and leave the update to the caller.
 
 ### Without a Session
 Changes made directly at the <CommandRegistry> are recorded as well:

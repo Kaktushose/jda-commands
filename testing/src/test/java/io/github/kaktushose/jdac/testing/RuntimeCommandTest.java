@@ -12,7 +12,7 @@ import io.github.kaktushose.jdac.annotations.interactions.Interaction;
 import io.github.kaktushose.jdac.annotations.interactions.Param;
 import io.github.kaktushose.jdac.definitions.interactions.CommandRegistry;
 import io.github.kaktushose.jdac.definitions.interactions.CommandSession;
-import io.github.kaktushose.jdac.definitions.interactions.GuildCommandSession;
+import io.github.kaktushose.jdac.definitions.interactions.CommandWriter;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandSpec;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandTarget;
@@ -406,7 +406,7 @@ class RuntimeCommandTest {
 
         scenario.jdaCommands().updateGuildCommands(List.of(guild(10L, first), guild(11L, second)));
 
-        assertEquals(List.of("install"), first.stream().map(CommandData::getName).toList());
+        assertEquals(List.of("install"), names(first));
         assertTrue(second.isEmpty());
     }
 
@@ -512,18 +512,19 @@ class RuntimeCommandTest {
     }
 
     @Test
-    void guildSessionTest() {
+    void commandWritersRecordTheirOwnChangesTest() {
         Bot bot = bot();
 
-        try (GuildCommandSession session = bot.jdac().commands().session(10L)) {
-            session.register(spec("install", "onOk"));
-            session.register(spec("docs", "onOk"));
-            assertTrue(session.unregister("docs"));
+        try (CommandSession session = bot.jdac().commands().session()) {
+            registerInstall(session, 10L);
         }
+        registerInstall(bot.jdac().commands(), 11L);
+        bot.jdac().updateGuildCommands();
 
         verify(bot.ten(), times(1)).updateCommands();
-        verify(bot.eleven(), never()).updateCommands();
+        verify(bot.eleven(), times(1)).updateCommands();
         assertEquals(List.of("install"), names(bot.sentTen()));
+        assertEquals(List.of("install"), names(bot.sentEleven()));
     }
 
     @Test
@@ -573,6 +574,10 @@ class RuntimeCommandTest {
 
         verify(bot.ten(), times(1)).updateCommands();
         verify(bot.eleven(), times(1)).updateCommands();
+    }
+
+    private static void registerInstall(CommandWriter writer, long guild) {
+        writer.register(Set.of(guild), spec("install", "onOk"));
     }
 
     private static Bot bot() {

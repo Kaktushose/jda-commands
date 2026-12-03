@@ -11,9 +11,9 @@ import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
 import java.util.Map;
 import java.util.Set;
 
-/// Registers and unregisters runtime commands at the [CommandRegistry] and records which guilds and whether the global
-/// commands changed. [#flush()] and [#close()] send one update per changed guild and one for the global commands to
-/// Discord, thus many changes cost one request per guild.
+/// A [CommandWriter] that registers and unregisters runtime commands at the [CommandRegistry] and records which guilds
+/// and whether the global commands changed. [#flush()] and [#close()] send one update per changed guild and one for the
+/// global commands to Discord, thus many changes cost one request per guild.
 ///
 /// The changes take effect in the [CommandRegistry] immediately, only the update at Discord waits for the flush.
 /// Changes made through a session aren't recorded for [io.github.kaktushose.jdac.JDACommands#updateGuildCommands()],
@@ -30,7 +30,7 @@ import java.util.Set;
 /// }
 /// ```
 @UnstableApi
-public final class CommandSession implements AutoCloseable {
+public final class CommandSession implements CommandWriter, AutoCloseable {
 
     private final CommandRegistry registry;
     private final CommandLog changes = new CommandLog();
@@ -40,66 +40,53 @@ public final class CommandSession implements AutoCloseable {
         this.registry = registry;
     }
 
-    /// Registers a slash command whose options are the parameters of the methods the [CommandSpec]s reference.
+    /// {@inheritDoc}
     ///
-    /// @param guilds the ids of the guilds to register the command for or an empty [Set] for a global command
-    /// @param specs  the [CommandSpec]s of the command
-    /// @throws IllegalArgumentException    if no [CommandSpec] is given
-    /// @throws InvalidDeclarationException if the command isn't valid
-    /// @throws ConfigurationException      if the root name is already used
-    /// @throws IllegalStateException       if this session is closed
-    /// @see CommandRegistry#register(Set, CommandSpec...)
+    /// @throws IllegalArgumentException {@inheritDoc}
+    /// @throws InvalidDeclarationException {@inheritDoc}
+    /// @throws ConfigurationException {@inheritDoc}
+    /// @throws IllegalStateException if this session is closed
+    @Override
     public void register(Set<Long> guilds, CommandSpec... specs) {
         open();
         registry.register(changes, guilds, specs);
     }
 
-    /// Registers a command built as JDA [CommandData] and executed by the given method.
+    /// {@inheritDoc}
     ///
-    /// @param guilds the ids of the guilds to register the command for or an empty [Set] for a global command
-    /// @param data   the [CommandData] of the command, without sub commands
-    /// @param target the [CommandTarget] executing the command
-    /// @throws InvalidDeclarationException if the command isn't valid
-    /// @throws ConfigurationException      if the name is already used
-    /// @throws IllegalStateException       if this session is closed
-    /// @see CommandRegistry#register(Set, CommandData, CommandTarget)
+    /// @throws InvalidDeclarationException {@inheritDoc}
+    /// @throws ConfigurationException {@inheritDoc}
+    /// @throws IllegalStateException if this session is closed
+    @Override
     public void register(Set<Long> guilds, CommandData data, CommandTarget target) {
         open();
         registry.register(changes, guilds, data, target);
     }
 
-    /// Registers a slash command with sub commands built as JDA [SlashCommandData].
+    /// {@inheritDoc}
     ///
-    /// @param guilds  the ids of the guilds to register the command for or an empty [Set] for a global command
-    /// @param data    the [SlashCommandData] of the command
-    /// @param targets the [CommandTarget]s by the full names of the sub commands
-    /// @throws InvalidDeclarationException if the command isn't valid
-    /// @throws ConfigurationException      if the name is already used
-    /// @throws IllegalStateException       if this session is closed
-    /// @see CommandRegistry#register(Set, SlashCommandData, Map)
+    /// @throws InvalidDeclarationException {@inheritDoc}
+    /// @throws ConfigurationException {@inheritDoc}
+    /// @throws IllegalStateException if this session is closed
+    @Override
     public void register(Set<Long> guilds, SlashCommandData data, Map<String, CommandTarget> targets) {
         open();
         registry.register(changes, guilds, data, targets);
     }
 
-    /// Unregisters every global runtime command with the given root name.
+    /// {@inheritDoc}
     ///
-    /// @param root the root name of the command
-    /// @return `true` if a global runtime command with the given root name was registered
     /// @throws IllegalStateException if this session is closed
-    /// @see CommandRegistry#unregister(String)
+    @Override
     public boolean unregister(String root) {
         open();
         return registry.unregister(changes, null, root);
     }
 
-    /// Unregisters every runtime command with the given root name for the given guild.
+    /// {@inheritDoc}
     ///
-    /// @param guild the id of the guild
-    /// @param root  the root name of the command
-    /// @return `true` if a runtime command with the given root name was registered for the guild
     /// @throws IllegalStateException if this session is closed
-    /// @see CommandRegistry#unregister(long, String)
+    @Override
     public boolean unregister(long guild, String root) {
         open();
         return registry.unregister(changes, guild, root);
