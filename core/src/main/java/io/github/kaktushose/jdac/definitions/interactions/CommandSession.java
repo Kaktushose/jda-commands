@@ -44,6 +44,7 @@ public final class CommandSession implements AutoCloseable {
     ///
     /// @param guilds the ids of the guilds to register the command for or an empty [Set] for a global command
     /// @param specs  the [CommandSpec]s of the command
+    /// @throws IllegalArgumentException    if no [CommandSpec] is given
     /// @throws InvalidDeclarationException if the command isn't valid
     /// @throws ConfigurationException      if the root name is already used
     /// @throws IllegalStateException       if this session is closed
@@ -128,7 +129,7 @@ public final class CommandSession implements AutoCloseable {
 
     private void open() {
         if (closed) {
-            throw new IllegalStateException("The CommandSession is closed");
+            throw new IllegalStateException("The session is closed");
         }
     }
 }

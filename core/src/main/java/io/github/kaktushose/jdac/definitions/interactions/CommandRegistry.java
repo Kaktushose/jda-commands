@@ -109,6 +109,15 @@ public final class CommandRegistry {
         return new CommandSession(this);
     }
 
+    /// Opens a [GuildCommandSession] bound to the given guild that records its own changes and sends them to Discord
+    /// when it is flushed or closed.
+    ///
+    /// @param guild the id of the guild
+    /// @return a new [GuildCommandSession]
+    public GuildCommandSession session(long guild) {
+        return new GuildCommandSession(session(), guild);
+    }
+
     /// Removes the changed guilds from the changes recorded by this registry and returns them.
     ///
     /// @return the ids of the guilds whose runtime commands changed since the last update
@@ -176,6 +185,7 @@ public final class CommandRegistry {
     ///
     /// @param guilds the ids of the guilds to register the command for or an empty [Set] for a global command
     /// @param specs  the [CommandSpec]s of the command
+    /// @throws IllegalArgumentException    if no [CommandSpec] is given
     /// @throws InvalidDeclarationException if the specs don't share one root name, if a target isn't a dynamic slash
     ///                                     command method or if Discord doesn't accept the command
     /// @throws ConfigurationException      if a command defined in code uses the root name or if a runtime command with
