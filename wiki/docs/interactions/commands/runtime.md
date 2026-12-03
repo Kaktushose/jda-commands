@@ -2,18 +2,18 @@
 !!! warning
     Runtime commands are an <io.github.kaktushose.jdac.annotations.UnstableApi>. They might change in a minor release.
 
-Some commands aren't known at startup, for example if a guild admin can turn a stored text snippet into its own
-command. These commands can be registered at runtime.
+Some commands aren't known when your bot starts. Let's say a guild admin can turn a stored text snippet into its own
+command, like `/rules` or `/docs install`. You can't annotate these commands, because their names only exist at runtime.
+Instead, you register them while your bot is running.
 
-A runtime command is executed by a normal method of an [interaction controller](../overview.md). Thus type adapting,
-[middlewares](../../middlewares/overview.md), components, the reply API and the <ErrorMessageFactory> work the same way
-as for every other command.
+A runtime command is still executed by a normal method of an [interaction controller](../overview.md). This means type
+adapting, [middlewares](../../middlewares/overview.md), components, the reply API and the <ErrorMessageFactory> work
+exactly like for every other command.
 
 ## Dynamic Commands
-A method annotated with `@Command(dynamic = true)` defines a command whose name and description are only known at
-runtime. It isn't registered at startup. Its parameters are declared like the ones of every other command, they become
-the options of the command. The command type is read from the annotation as well, thus a dynamic method can define a
-slash command or a context command.
+First, you need a method that executes the command. Annotate it with `@Command(dynamic = true)`. You declare the
+parameters like for every other command, they become the options of the command. The command type is also read from
+the annotation, so a dynamic method can define a slash command or a context command.
 
 ```java
 @Interaction
@@ -27,7 +27,7 @@ public class TagCommand {
     }
 
     @Command(dynamic = true)
-    public void onTag(CommandEvent event, @Param(value = "The user to mention", optional = true) Optional<User> user) {
+    public void onTag(CommandEvent event, @Param("The user to mention") Optional<User> user) {
         Tag tag = tags.byName(event.getGuild(), event.jdaEvent().getFullCommandName());
         event.with().components("onDelete").reply(user.map(it -> it.getAsMention() + " ").orElse("") + tag.content());
     }
@@ -39,16 +39,20 @@ public class TagCommand {
 }
 ```
 
-The name and the description of a dynamic command must be left empty, they are given when the command gets registered.
-The value of <io.github.kaktushose.jdac.annotations.interactions.Interaction> isn't applied to dynamic commands. If a
-command needs data of its registration, use the name of the command to look it up.
+A dynamic command doesn't get registered at startup. Leave its name and description empty, you pass them when you
+register the command. The value of <io.github.kaktushose.jdac.annotations.interactions.Interaction> isn't applied to
+dynamic commands.
+
+!!! tip
+    One method can execute many runtime commands. If your method needs the data that belongs to a command, look it up
+    by the name of the invoked command, as `onTag` does above.
 
 ## Registering Commands
-Runtime commands are registered with the <CommandRegistry>. Get it with <JDACommands#commands()> or inject it like the
+You register runtime commands with the <CommandRegistry>. Get it with <JDACommands#commands()> or inject it like the
 other [framework components](../../di.md).
 
-A <CommandSpec> defines a slash command by its name and description and references the method executing it with a
-<CommandTarget>:
+A <CommandSpec> defines a slash command by its name and description. It references the method that executes the
+command with a <CommandTarget>:
 
 ```java
 CommandTarget target = CommandTarget.of(TagCommand.class, "onTag");
@@ -57,42 +61,48 @@ try (CommandSession session = jdaCommands.commands().session()) {
 }
 ```
 
-Closing the session sends the commands of the guild to Discord, see [Updating Commands](#updating-commands).
+When the session is closed, JDA-Commands sends the commands of the guild to Discord. You can read more about this in
+[Updating Commands](#updating-commands).
 
-Registering will throw an <InvalidDeclarationException> or a <io.github.kaktushose.jdac.exceptions.ConfigurationException> if
+The name of a <CommandSpec> may only contain lowercase letters, digits, `-` and `_`. Separate sub command labels with a
+single space.
 
-- Discord wouldn't accept the command, for example because of an invalid name or too many options
-- a <CommandSpec> name contains anything but lowercase letters, digits, `-` and `_` in labels separated by single
-  spaces
-- the specs don't share one root name or the root spec is used more than once or without sub commands
-- a command built as <net.dv8tion.jda.api.interactions.commands.build.CommandData> with sub commands gets a single
-  target or the targets don't match its sub commands
-- the target isn't a dynamic command method or has another command type than the registered command
-- the target of a command built as <net.dv8tion.jda.api.interactions.commands.build.CommandData> declares options
-- no type adapter exists for one of the option types
-- a command defined in code with the same name exists
-- a runtime command with the same name is already registered for one of the guilds or in the other <CommandScope>
+!!! warning "Registration Errors"
+    Registering throws an <InvalidDeclarationException> or a
+    <io.github.kaktushose.jdac.exceptions.ConfigurationException> if
+
+    - Discord wouldn't accept the command, for example because of an invalid name or too many options
+    - the name of a <CommandSpec> breaks the rule above
+    - the specs don't share one root name, or the root spec is used more than once or without sub commands
+    - a command built as <net.dv8tion.jda.api.interactions.commands.build.CommandData> with sub commands gets a single
+      target, or the targets don't match its sub commands
+    - the target isn't a dynamic command method or has another command type than the registered command
+    - the target of a command built as <net.dv8tion.jda.api.interactions.commands.build.CommandData> declares options
+    - no type adapter exists for one of the option types
+    - a command defined in code with the same name exists
+    - a runtime command with the same name is already registered for one of the guilds or in the other <CommandScope>
+    - the guild or the global commands already reach the number of commands Discord allows
 
 ### Sub Commands
-The name of a <CommandSpec> can define sub commands and sub command groups, just like the name of an annotated command.
-All specs registered together form one command and must share the same root name. `CommandSpec.root(name,
-description)` sets the description of the root command:
+Just like the name of an annotated command, the name of a <CommandSpec> can define sub commands and sub command groups.
+All specs you register together form one command, so they must share the same root name. Use
+`CommandSpec.root(name, description)` to set the description of the root command:
 
 ```java
 CommandTarget target = CommandTarget.of(TagCommand.class, "onTag");
-jdaCommands.commands().register(Set.of(guild.getIdLong()),
-        CommandSpec.root("docs", "The documentation"),
-        new CommandSpec("docs install", "How to install", target),
-        new CommandSpec("docs setup linux", "Setup on Linux", target));
+try (CommandSession session = jdaCommands.commands().session()) {
+    session.register(Set.of(guild.getIdLong()),
+            CommandSpec.root("docs", "The documentation"),
+            new CommandSpec("docs install", "How to install", target),
+            new CommandSpec("docs setup linux", "Setup on Linux", target));
+}
 ```
 
 ### Options Only Known at Runtime
-If the options themselves are only known at runtime, build the command as JDA
-<net.dv8tion.jda.api.interactions.commands.build.CommandData>. The method executing it only takes a
+Sometimes even the options are only known at runtime, for example for a form a guild admin builds. In that case, build
+the command as JDA <net.dv8tion.jda.api.interactions.commands.build.CommandData>. Your method then only takes a
 <io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent> and reads the options with
-<io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent#option(String, Class)>, which adapts the value
-with the registered type adapters. If the value can't be adapted, the usual error message is sent and the execution of
-the method ends. Call it on the thread executing the method and don't catch the exception that ends it.
+<io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent#option(String, Class)>:
 
 ```java
 @Command(dynamic = true)
@@ -104,27 +114,33 @@ public void onForm(CommandEvent event) {
 ```java
 SlashCommandData data = Commands.slash(form.name(), form.description());
 form.fields().forEach(field -> data.addOption(field.type(), field.name(), field.description()));
-jdaCommands.commands().register(guilds, data, CommandTarget.of(FormCommand.class, "onForm"));
+session.register(guilds, data, CommandTarget.of(FormCommand.class, "onForm"));
 ```
 
-Sub commands of such a command need a <CommandTarget> each, mapped by their full name. A command with sub commands
-can't be registered with a single target:
+`option` uses the registered type adapters. If a value can't be adapted, JDA-Commands sends the usual error message
+and ends the execution of your method.
+
+!!! warning
+    Call `option` on the thread that executes your method and don't catch the exception that ends it.
+
+If your command has sub commands, you need a <CommandTarget> for each of them, mapped by their full name:
 
 ```java
 SlashCommandData data = Commands.slash("form", "Fill the form")
         .addSubcommands(new SubcommandData("submit", "Submit the form"), new SubcommandData("reset", "Reset the form"));
-jdaCommands.commands().register(guilds, data, Map.of(
+session.register(guilds, data, Map.of(
         "form submit", CommandTarget.of(FormCommand.class, "onSubmit"),
         "form reset", CommandTarget.of(FormCommand.class, "onReset")
 ));
 ```
 
-The <net.dv8tion.jda.api.interactions.commands.build.CommandData> is sent to Discord as given. Set contexts, integration
-types and default permissions on it, the <io.github.kaktushose.jdac.annotations.interactions.CommandConfig> of the
-method isn't applied.
+!!! note
+    The <net.dv8tion.jda.api.interactions.commands.build.CommandData> is sent to Discord as you built it. The
+    <io.github.kaktushose.jdac.annotations.interactions.CommandConfig> of your method isn't applied, so set contexts,
+    integration types and default permissions on the data yourself.
 
 ### Context Commands
-User and message context commands are registered as <net.dv8tion.jda.api.interactions.commands.build.CommandData> as
+You register user and message context commands as <net.dv8tion.jda.api.interactions.commands.build.CommandData> as
 well. Their method takes the target as usual:
 
 ```java
@@ -134,36 +150,38 @@ public void onQuote(CommandEvent event, Message message) {
 }
 ```
 ```java
-jdaCommands.commands().register(Set.of(guild.getIdLong()), Commands.message("Quote message"),
+session.register(Set.of(guild.getIdLong()), Commands.message("Quote message"),
         CommandTarget.of(QuoteCommand.class, "onQuote"));
 ```
 
 ## Guild Commands
-If you pass guild ids, the command will be registered as a guild command for exactly these guilds. Otherwise, the
-command will be registered as a global command. The <CommandScope> of a
+If you pass guild ids, the command is registered as a guild command for exactly these guilds. If you pass an empty set,
+it is registered as a global command. The <CommandScope> of a
 [CommandConfig][[io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition.CommandConfig]] is
 ignored for runtime commands.
 
-Guild commands are stored per guild. Thus, each guild can have its own command with the same name. Commands are
-unregistered by their root name, which removes all their sub commands and the context commands of that name. You can
-unregister a command for one guild with <CommandRegistry#unregister(long, String)>, the command stays registered for its
-other guilds. Global commands are unregistered with <CommandRegistry#unregister(String)>.
+Guild commands are stored per guild, so each guild can have its own command with the same name. You unregister a
+command by its root name. This removes all its sub commands and the context commands of that name.
 
-<CommandRegistry#isTaken(Long, String)> checks whether a root name is already used, <CommandRegistry#entries()> lists
-all commands, the ones defined in code and the ones registered at runtime.
+- <CommandRegistry#unregister(long, String)> unregisters a command for one guild. It stays registered for its other
+  guilds.
+- <CommandRegistry#unregister(String)> unregisters a global command.
+
+To check whether a root name is already used, call <CommandRegistry#isTaken(Long, String)>.
+<CommandRegistry#entries()> lists all commands, the ones defined in code and the ones registered at runtime.
 
 ## Updating Commands
 Registering and unregistering doesn't update the commands at Discord right away. Discord limits how often the commands
-of a guild can be created, thus JDA-Commands records which guilds changed and updates each changed guild once, when a
-session is closed or an update method is called.
+of a guild can be created. That's why JDA-Commands records which guilds changed and updates each of them only once,
+when you close a session or call an update method.
 
 ??? tip "Unregistered Commands"
     Until the commands are updated, users can still execute an unregistered command. JDA-Commands will then reply
     with the <ErrorMessageFactory#getTimedOutComponentMessage(GenericInteractionCreateEvent)>.
 
 ### Sessions
-A <CommandSession> records its own changes. Closing it sends one update for every guild it changed and one for the
-global commands if they changed. <CommandSession#flush()> sends the changes without closing the session.
+The easiest way is a <CommandSession>. It records the changes you make through it. When you close it, it sends one
+update for every guild you changed and one for the global commands if you changed them:
 
 ```java
 try (CommandSession session = jdaCommands.commands().session()) {
@@ -173,33 +191,39 @@ try (CommandSession session = jdaCommands.commands().session()) {
 }
 ```
 
-A session is meant to be used by one thread.
+If you keep a session open for longer, call <CommandSession#flush()> to send the changes without closing it.
 
-The <CommandRegistry> and the <CommandSession> both implement <CommandWriter>, thus code that registers commands can
-take either and leave the update to the caller.
+!!! note
+    A session is meant to be used by one thread.
+
+The <CommandRegistry> and the <CommandSession> both implement <CommandWriter>. If you write code that only registers
+commands, let it take a <CommandWriter>. The caller then decides when the commands are sent.
 
 ### Without a Session
-Changes made directly at the <CommandRegistry> are recorded as well:
+You can also register commands directly at the <CommandRegistry>. It records the changes as well, and the update
+methods use them:
 
-- <JDACommands#updateGuildCommands()> updates every guild whose runtime commands changed. If commands defined in code
-  use <CommandScope#GUILD>, it updates every guild instead, because the
+- <JDACommands#updateGuildCommands()> updates every guild whose runtime commands changed. If you have commands
+  defined in code with <CommandScope#GUILD>, it updates every guild instead, because the
   <io.github.kaktushose.jdac.scope.GuildScopeProvider> may assign them to other guilds than before.
 - <JDACommands#updateGuildCommands(Collection)> updates the given guilds.
 - <JDACommands#updateGlobalCommands()> updates the global commands.
 
-Guilds that aren't cached yet are updated by the next <JDACommands#updateGuildCommands()>.
+If a guild isn't cached yet, the next <JDACommands#updateGuildCommands()> updates it.
 
 ## Auto Complete
-[Auto complete](slash.md#auto-complete) works like for annotated commands. Reference the command by the name of its
-method, for example `@AutoComplete("onTag")`, or by the name it gets registered with. Options of a command built as
-<net.dv8tion.jda.api.interactions.commands.build.CommandData> need `setAutoComplete(true)`, because the data is sent as
-given.
+[Auto complete](slash.md#auto-complete) works like for annotated commands. You can reference the command by the name
+of its method, for example `@AutoComplete("onTag")`, or by the name you register it with.
 
-At startup, JDA-Commands warns about auto complete rules that match no command. Rules declared in a class with a dynamic
-command are left out, because they can refer to names that are only registered at runtime. Reference a runtime command
-by its method name, or declare its auto complete in the class of its method, to avoid the warning.
+!!! note
+    If you build a command as <net.dv8tion.jda.api.interactions.commands.build.CommandData>, call
+    `setAutoComplete(true)` on its options yourself. The data is sent as you built it.
+
+At startup, JDA-Commands warns you about auto complete rules that match no command. Rules declared in a class with a
+dynamic command are skipped, because they can refer to names you only register at runtime. To avoid the warning,
+reference a runtime command by its method name or declare its auto complete in the class of its method.
 
 ## Localization
-Runtime commands are [localized](localization.md) like annotated commands, the <Bundle> of the class declaring the
-method is used. Keep in mind that the localization keys contain the name passed at registration, for example
+Runtime commands are [localized](localization.md) like annotated commands, using the <Bundle> of the class that declares
+the method. Keep in mind that the localization keys contain the name you passed at registration, for example
 `docs-install-description`.
