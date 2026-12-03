@@ -36,6 +36,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -71,6 +72,7 @@ public final class CommandRegistry implements CommandWriter {
 
     private static final Logger log = JDACLogger.getLogger(CommandRegistry.class);
     private static final LocalizationFunction NO_LOCALIZATION = _ -> Map.of();
+    private static final Pattern SPEC_NAME = Pattern.compile("[a-z0-9_-]+( [a-z0-9_-]+)*");
     private static final List<Command.Type> TYPES = List.of(Command.Type.SLASH, Command.Type.USER, Command.Type.MESSAGE);
     private final InteractionRegistry interactions;
     private final Map<Key, Registration> runtime = new ConcurrentHashMap<>();
@@ -179,6 +181,9 @@ public final class CommandRegistry implements CommandWriter {
             String description = null;
             List<CommandEntry> entries = new ArrayList<>();
             for (CommandSpec spec : specs) {
+                if (!SPEC_NAME.matcher(spec.name()).matches()) {
+                    throw new InvalidDeclarationException("command-spec-name", entry("name", spec.name()));
+                }
                 if (!spec.name().split(" ")[0].equals(root)) {
                     throw new InvalidDeclarationException("runtime-command-root", entry("name", root));
                 }
@@ -462,9 +467,9 @@ public final class CommandRegistry implements CommandWriter {
             data.setLocalizationFunction(localizationFunction);
             return List.of(data);
         }
-        Collection<CommandData> data = CommandUpdater.commandData(registration.entries(), localizationFunction);
         String description = registration.description();
         try {
+            Collection<CommandData> data = CommandUpdater.commandData(registration.entries(), localizationFunction);
             for (CommandData command : data) {
                 SlashCommandData slash = (SlashCommandData) command;
                 if (description != null) {
@@ -472,10 +477,10 @@ public final class CommandRegistry implements CommandWriter {
                 }
                 registration.entries().forEach(entry -> markAutoCompletes(slash, entry));
             }
+            return List.copyOf(data);
         } catch (IllegalArgumentException e) {
             throw Helpers.jdaException(e, registration.entries().getFirst().definition());
         }
-        return List.copyOf(data);
     }
 
     private void markAutoCompletes(SlashCommandData data, CommandEntry entry) {

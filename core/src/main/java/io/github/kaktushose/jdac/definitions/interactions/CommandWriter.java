@@ -26,8 +26,9 @@ public interface CommandWriter {
     /// @param guilds the ids of the guilds to register the command for or an empty [Set] for a global command
     /// @param specs  the [CommandSpec]s of the command
     /// @throws IllegalArgumentException    if no [CommandSpec] is given
-    /// @throws InvalidDeclarationException if the specs don't share one root name, if a target isn't a dynamic slash
-    ///                                     command method or if Discord doesn't accept the command
+    /// @throws InvalidDeclarationException if a name breaks the rules of [CommandSpec], if the specs don't share one root
+    ///                                     name, if a target isn't a dynamic slash command method or if Discord doesn't
+    ///                                     accept the command
     /// @throws ConfigurationException      if a command defined in code uses the root name or if a runtime command with
     ///                                     the same root name is already registered for one of the guilds or in the
     ///                                     other [CommandScope], or if the command would exceed the

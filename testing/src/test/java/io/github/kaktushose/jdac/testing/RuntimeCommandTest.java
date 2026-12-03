@@ -142,7 +142,6 @@ class RuntimeCommandTest {
         assertThrows(InvalidDeclarationException.class,
                 () -> commands.register(Set.of(), CommandSpec.root("docs", "Root"), CommandSpec.root("docs", "Root"), spec("docs a", "onOk")));
         assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), spec("install a b c", "onOk")));
-        assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), spec("Upper", "onOk")));
         assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), new CommandSpec("install", "", TestController.class, "onOk")));
         assertThrows(ConfigurationException.class, () -> commands.register(Set.of(), spec("install a", "onOk"), spec("install a", "onName")));
         assertFalse(commands.isTaken(null, "install"));
@@ -563,6 +562,20 @@ class RuntimeCommandTest {
         bot.jdac().updateGuildCommands();
 
         assertEquals(List.of("install"), names(sent));
+    }
+
+    @Test
+    void invalidSpecNameTest() {
+        for (String name : List.of("Upper", "docs Install", "docs  install", "docs !!!", "docs install ", "dócs")) {
+            assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), spec(name, "onOk")), name);
+        }
+        assertThrows(InvalidDeclarationException.class,
+                () -> commands.register(Set.of(), CommandSpec.root("Docs", "Root"), spec("docs install", "onOk")));
+        assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), spec("a".repeat(33), "onOk")));
+        assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), spec("docs " + "a".repeat(33), "onOk")));
+        commands.register(Set.of(), spec("install-now_2", "onOk"));
+        assertTrue(commands.find(null, net.dv8tion.jda.api.interactions.commands.Command.Type.SLASH, "install-now_2").isPresent());
+        commands.unregister("install-now_2");
     }
 
     @Test

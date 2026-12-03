@@ -62,6 +62,8 @@ Closing the session sends the commands of the guild to Discord, see [Updating Co
 Registering will throw an <InvalidDeclarationException> or a <io.github.kaktushose.jdac.exceptions.ConfigurationException> if
 
 - Discord wouldn't accept the command, for example because of an invalid name or too many options
+- a <CommandSpec> name contains anything but lowercase letters, digits, `-` and `_` in labels separated by single
+  spaces
 - the specs don't share one root name or the root spec is used more than once or without sub commands
 - a command built as <net.dv8tion.jda.api.interactions.commands.build.CommandData> with sub commands gets a single
   target or the targets don't match its sub commands

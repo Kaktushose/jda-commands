@@ -7,7 +7,8 @@ import org.jspecify.annotations.Nullable;
 /// method the [CommandTarget] references.
 ///
 /// The name can define sub commands and sub command groups, for example `docs install` or `docs setup linux`. A spec
-/// with only the root name and no target sets the description of the root command of such sub commands.
+/// with only the root name and no target sets the description of the root command of such sub commands. Each label may
+/// only contain lowercase letters `a-z`, digits, `-` and `_`, labels are separated by a single space.
 ///
 /// @param name        the full name of the command
 /// @param description the description of the command

@@ -63,6 +63,7 @@ command-data-subcommands = The runtime command "{ $name }" has sub commands. Reg
 command-targets = The targets of the runtime command "{ $name }" don't match its commands. Commands: { $commands }, targets: { $targets }.
 command-limit = The runtime command "{ $name }" can't be registered: the { $scope } commands already reach the limit of { $limit } { $type } commands Discord allows.
 command-spec-root = Only the root of the runtime command "{ $name }" may be registered without a target, once and together with its sub commands.
+command-spec-name = Invalid name "{ $name }" of a runtime command. Each label may only contain lowercase letters, digits, "-" and "_", labels are separated by a single space.
 no-validator-found = No Validator implementation found for annotation "{ $annotation }" used at parameter "{ $parameter }".
 validator-type-not-supported =
     The "{ $annotation }" constraint doesn't support the type of parameter "{ $parameter }". Supported types:
