@@ -114,9 +114,7 @@ public final class CommandRegistry implements CommandWriter {
     /// @return the ids of the guilds whose runtime commands changed since the last update
     @ApiStatus.Internal
     public Set<Long> takeChangedGuilds() {
-        synchronized (lock) {
-            return changes.takeGuilds();
-        }
+        return changes.takeGuilds();
     }
 
     /// Removes the given guilds from the changes recorded by this registry.
@@ -124,9 +122,7 @@ public final class CommandRegistry implements CommandWriter {
     /// @param guilds the ids of the updated guilds
     @ApiStatus.Internal
     public void updated(Collection<Long> guilds) {
-        synchronized (lock) {
-            changes.remove(guilds);
-        }
+        changes.remove(guilds);
     }
 
     /// Records the given guilds as changed again, because their update couldn't be sent.
@@ -134,17 +130,13 @@ public final class CommandRegistry implements CommandWriter {
     /// @param guilds the ids of the guilds that weren't updated
     @ApiStatus.Internal
     public void notUpdated(Collection<Long> guilds) {
-        synchronized (lock) {
-            changes.add(guilds);
-        }
+        changes.add(guilds);
     }
 
     /// Removes the global commands from the changes recorded by this registry.
     @ApiStatus.Internal
     public void updatedGlobal() {
-        synchronized (lock) {
-            changes.takeGlobal();
-        }
+        changes.takeGlobal();
     }
 
     void flush(CommandLog changeLog) {
@@ -152,10 +144,7 @@ public final class CommandRegistry implements CommandWriter {
         if (current == null) {
             throw new IllegalStateException("Commands can't be updated before JDACommands is started");
         }
-        Changes drained;
-        synchronized (lock) {
-            drained = changeLog.drain();
-        }
+        Changes drained = changeLog.drain();
         if (!drained.isEmpty()) {
             current.accept(drained);
         }
@@ -415,16 +404,17 @@ public final class CommandRegistry implements CommandWriter {
                 .toList();
     }
 
-    /// Gets the [CommandData] of all runtime guild commands.
+    /// Gets the [CommandData] of the runtime guild commands of the given guilds.
     ///
+    /// @param guilds               the ids of the guilds or `null` for every guild
     /// @param localizationFunction the [LocalizationFunction] to set
     /// @return a [Map] of guild ids and the [CommandData] of their commands
     @ApiStatus.Internal
-    public Map<Long, List<CommandData>> runtimeByGuild(LocalizationFunction localizationFunction) {
+    public Map<Long, List<CommandData>> runtimeByGuild(@Nullable Set<Long> guilds, LocalizationFunction localizationFunction) {
         Map<Long, List<CommandData>> byGuild = new HashMap<>();
         Map<Registration, List<CommandData>> built = new IdentityHashMap<>();
         runtime.forEach((key, registration) -> {
-            if (key.guild() != null) {
+            if (key.guild() != null && (guilds == null || guilds.contains(key.guild()))) {
                 byGuild.computeIfAbsent(key.guild(), _ -> new ArrayList<>())
                         .addAll(built.computeIfAbsent(registration, it -> data(it, localizationFunction)));
             }

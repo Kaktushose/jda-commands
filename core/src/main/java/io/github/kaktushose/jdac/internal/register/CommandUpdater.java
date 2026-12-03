@@ -96,12 +96,14 @@ public final class CommandUpdater {
     public void updateGuildCommands(@Nullable Collection<Guild> guilds) {
         synchronized (lock) {
             log.debug("Updating guild commands...");
+            Set<Long> ids = null;
             if (guilds == null) {
                 commandRegistry.takeChangedGuilds();
             } else {
-                commandRegistry.updated(guilds.stream().map(Guild::getIdLong).toList());
+                ids = guilds.stream().map(Guild::getIdLong).collect(Collectors.toSet());
+                commandRegistry.updated(ids);
             }
-            var guildMapping = getGuildMapping();
+            var guildMapping = getGuildMapping(ids);
 
             Stream<Guild> update = guilds == null ? jdaContext.getGuildCache().stream() : guilds.stream();
             update.forEach(guild -> {
@@ -160,7 +162,7 @@ public final class CommandUpdater {
         commandRegistry.notUpdated(uncached);
     }
 
-    private Map<Long, Set<CommandData>> getGuildMapping() {
+    private Map<Long, Set<CommandData>> getGuildMapping(@Nullable Set<Long> ids) {
         var commands = commandData(commandRegistry.scoped(), localizationFunction);
         log.debug("Interactions eligible for registration: {}", commands.stream().map(CommandData::getName).collect(Collectors.toSet()));
 
@@ -178,7 +180,7 @@ public final class CommandUpdater {
                 guildMapping.get(id).add(command);
             });
         }
-        commandRegistry.runtimeByGuild(localizationFunction).forEach((id, runtime) ->
+        commandRegistry.runtimeByGuild(ids, localizationFunction).forEach((id, runtime) ->
                 guildMapping.computeIfAbsent(id, _ -> new HashSet<>()).addAll(runtime));
         return guildMapping;
     }
