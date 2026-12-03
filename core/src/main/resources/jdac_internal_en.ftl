@@ -54,6 +54,16 @@ provider-invocation-failed = Execution of provider method "{ $class }#{ $method 
 # Invalid Declaration
 command-name-length = Invalid command name "{ $name }" for slash command "{ $method }". Slash commands can only have up to 3 labels.
 invalid-option-data = { $type } is no valid option data type. { $guessedType }
+runtime-command-root = All commands of the runtime command "{ $name }" must share the same root name.
+dynamic-command-signature = Dynamic command "{ $method }" must not define a name or a description, they are given when it is registered.
+command-target = Method "{ $method }" is no dynamic command. Annotate it with @Command(dynamic = true) inside a class annotated with @Interaction.
+command-target-type = Method "{ $method }" defines a { $expected } command, but a { $actual } command was registered for it.
+command-target-options = Method "{ $method }" declares options, but the registered CommandData defines its own. Register it with a CommandSpec instead.
+command-data-subcommands = The runtime command "{ $name }" has sub commands. Register it with a target for each sub command instead.
+command-targets = The targets of the runtime command "{ $name }" don't match its commands. Commands: { $commands }, targets: { $targets }.
+command-limit = The runtime command "{ $name }" can't be registered: the { $scope } commands already reach the limit of { $limit } { $type } commands Discord allows.
+command-spec-root = Only the root of the runtime command "{ $name }" may be registered without a target, once and together with its sub commands.
+command-spec-name = Invalid name "{ $name }" of a runtime command. Each label may only contain lowercase letters, digits, "-" and "_", labels are separated by a single space.
 no-validator-found = No Validator implementation found for annotation "{ $annotation }" used at parameter "{ $parameter }".
 validator-type-not-supported =
     The "{ $annotation }" constraint doesn't support the type of parameter "{ $parameter }". Supported types:
@@ -86,6 +96,7 @@ provider-exception = Provider method "{ $class }#{ $method }" for option data ch
 # Configuration Errors
 resource-not-found = Failed to find resource "{ $resource }".
 io-exception = "Failed to open file.
+option-conversion = The value of option "{ $option }" with type { $optionType } can't be adapted to { $target }. { $message }
 no-type-adapting-path =
     Cannot create OptionData.
     There is no type adapting path to convert from OptionType "{ $optionType }" (underlying type: "{ $source }") to "{ $target }".

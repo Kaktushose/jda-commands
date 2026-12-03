@@ -1,9 +1,10 @@
 package io.github.kaktushose.jdac.message.i18n.internal;
 
+import io.github.kaktushose.jdac.definitions.interactions.CommandRegistry;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition;
+import io.github.kaktushose.jdac.definitions.interactions.command.CommandEntry;
 import io.github.kaktushose.jdac.message.i18n.I18n;
 import io.github.kaktushose.jdac.message.resolver.MessageResolver;
-import io.github.kaktushose.jdac.property.Definitions;
 import io.github.kaktushose.jdac.property.JDACIntrospection;
 import io.github.kaktushose.jdac.property.events.FrameworkStartEvent;
 import dev.goldmensch.propane.event.Listener;
@@ -19,7 +20,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import static io.github.kaktushose.jdac.property.JDACProperty.DEFINITIONS;
+import static io.github.kaktushose.jdac.property.JDACProperty.COMMAND_REGISTRY;
 import static io.github.kaktushose.jdac.property.JDACProperty.MESSAGE_RESOLVER;
 import static io.github.kaktushose.jdac.property.internal.JDACInternalProperties.BUNDLE_FINDER;
 
@@ -32,7 +33,7 @@ public final class JDACLocalizationFunction implements LocalizationFunction {
     public static Function<JDACIntrospection, LocalizationFunction> PROVIDER_FUNC = ctx -> {
         JDACLocalizationFunction func = new JDACLocalizationFunction(
                 ctx.get(BUNDLE_FINDER),
-                ctx.get(DEFINITIONS),
+                ctx.get(COMMAND_REGISTRY),
                 ctx.get(MESSAGE_RESOLVER)
         );
 
@@ -41,12 +42,12 @@ public final class JDACLocalizationFunction implements LocalizationFunction {
     };
     private final Map<String, Collection<DiscordLocale>> missingLocalizations = new HashMap<>();
     private final BundleFinder bundleFinder;
-    private final Definitions definitions;
+    private final CommandRegistry commands;
     private final MessageResolver resolver;
 
-    private JDACLocalizationFunction(BundleFinder bundleFinder, Definitions definitions, MessageResolver resolver) {
+    private JDACLocalizationFunction(BundleFinder bundleFinder, CommandRegistry commands, MessageResolver resolver) {
         this.bundleFinder = bundleFinder;
-        this.definitions = definitions;
+        this.commands = commands;
         this.resolver = resolver;
     }
 
@@ -120,19 +121,19 @@ public final class JDACLocalizationFunction implements LocalizationFunction {
     }
 
     private Optional<CommandDefinition> findCommand(String name) {
-        SequencedCollection<CommandDefinition> found = definitions.find(CommandDefinition.class, def -> {
-            String normalized = def.name().replace(" ", ".");
-            return normalized.equals(name);
-        });
+        List<CommandDefinition> found = commands.entries().stream()
+                .filter(entry -> entry.name().replace(" ", ".").equals(name))
+                .map(CommandEntry::definition)
+                .toList();
 
         if (found.isEmpty()) {
             log.debug("Found no command for name {}, falling back to default bundle.", name);
             return Optional.empty();
         }
 
-        if (found.size() > 1) {
+        if (found.stream().map(definition -> definition.classDescription().clazz()).distinct().count() > 1) {
             String foundNames = found.stream()
-                    .map(CommandDefinition::name)
+                    .map(CommandDefinition::displayName)
                     .collect(Collectors.joining(", "));
 
             log.warn("Found multiple commands for name {}, falling back to default bundle. Found commands: {}", name, foundNames);

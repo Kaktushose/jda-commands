@@ -1,11 +1,13 @@
 package io.github.kaktushose.jdac.dispatching.handling;
 
+import io.github.kaktushose.jdac.definitions.interactions.CommandRegistry;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionDefinition.ReplyConfig;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionRegistry;
 import io.github.kaktushose.jdac.dispatching.Runtime;
 import io.github.kaktushose.jdac.dispatching.context.InvocationContext;
 import io.github.kaktushose.jdac.dispatching.handling.command.ContextCommandHandler;
+import io.github.kaktushose.jdac.dispatching.handling.command.OptionConverter;
 import io.github.kaktushose.jdac.dispatching.handling.command.SlashCommandHandler;
 import io.github.kaktushose.jdac.dispatching.middleware.Middleware;
 import io.github.kaktushose.jdac.dispatching.middleware.Priority;
@@ -54,12 +56,14 @@ public abstract sealed class EventHandler<T extends GenericInteractionCreateEven
 
     protected final JDACIntrospectionImpl runtimeIntrospection;
     protected final InteractionRegistry interactionRegistry;
+    protected final CommandRegistry commandRegistry;
     protected final ErrorMessageFactory errorMessageFactory;
 
     public EventHandler(JDACIntrospectionImpl runtimeIntrospection) {
         this.runtimeIntrospection = runtimeIntrospection;
 
         this.interactionRegistry = runtimeIntrospection.get(JDACInternalProperties.INTERACTION_REGISTRY);
+        this.commandRegistry = runtimeIntrospection.get(JDACProperty.COMMAND_REGISTRY);
         this.errorMessageFactory = runtimeIntrospection.get(JDACProperty.ERROR_MESSAGE_FACTORY);
     }
 
@@ -134,6 +138,11 @@ public abstract sealed class EventHandler<T extends GenericInteractionCreateEven
         } catch (Throwable throwable) {
             // this unwraps the underlying error in case of an exception inside the command class
             Throwable original = throwable instanceof InvocationTargetException ? throwable.getCause() : throwable;
+            if (original instanceof OptionConverter.AdaptingFailedException) {
+                log.debug("Interaction execution ended, type adapting of an option failed");
+                introspection.publish(new InteractionFinishedEvent(invocation, null));
+                return;
+            }
             log.error("Interaction execution failed!", original);
 
             introspection.publish(new InteractionFinishedEvent(invocation, original));

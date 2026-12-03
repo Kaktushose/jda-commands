@@ -22,7 +22,9 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /// Central registry for all [InteractionDefinition]s.
 @UnstableApi
@@ -41,7 +43,7 @@ public record InteractionRegistry(
     /// @param messageResolver the [MessageResolver] instance to use
     /// @param descriptor      the [Descriptor] to use
     public InteractionRegistry(Validators registry, MessageResolver messageResolver, Descriptor descriptor) {
-        this(registry, messageResolver, descriptor, new HashSet<>());
+        this(registry, messageResolver, descriptor, ConcurrentHashMap.newKeySet());
     }
 
     /// Scans all given classes and registers the interactions defined in them.
@@ -65,11 +67,17 @@ public record InteractionRegistry(
                 .filter(SlashCommandDefinition.class::isInstance)
                 .map(SlashCommandDefinition.class::cast)
                 .toList();
+        Set<String> dynamicClasses = commandDefinitions.stream()
+                .filter(command -> command.signature() == null)
+                .map(command -> command.classDescription().name())
+                .collect(Collectors.toSet());
         autoCompletes.stream()
+                .filter(autoComplete -> !dynamicClasses.contains(autoComplete.classDescription().name()))
                 .map(AutoCompleteDefinition::rules)
                 .flatMap(Collection::stream)
                 .filter(rule -> commandDefinitions.stream().noneMatch(command ->
-                        command.name().startsWith(rule.command()) || command.methodDescription().name().equals(rule.command()))
+                        (command.signature() != null && command.signature().name().startsWith(rule.command()))
+                                || command.methodDescription().name().equals(rule.command()))
                 ).forEach(s -> log.warn("No slash commands found matching {}", s));
 
         log.debug("Successfully registered {} interaction controller(s) with a total of {} interaction(s)!",

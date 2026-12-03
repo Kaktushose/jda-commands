@@ -8,6 +8,7 @@ import io.github.kaktushose.jdac.testing.invocation.components.StringSelectInvoc
 import io.github.kaktushose.jdac.testing.invocation.internal.ReplyableInvocation;
 import io.github.kaktushose.jdac.testing.reply.internal.EventReply;
 import net.dv8tion.jda.api.components.ActionComponent;
+import net.dv8tion.jda.api.components.MessageTopLevelComponentUnion;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.components.selections.EntitySelectMenu;
@@ -31,6 +32,7 @@ public final class MessageEventReply extends EventReply {
         super(invocation, context);
         reply = data;
         components = reply.getComponents().stream()
+                .filter(ActionRow.class::isInstance)
                 .map(ActionRow.class::cast)
                 .flatMap(it -> it.getComponents().stream())
                 .map(ActionComponent.class::cast).toList();
@@ -40,20 +42,36 @@ public final class MessageEventReply extends EventReply {
         return reply.getContent();
     }
 
+    /// Gets the top-level components of the reply.
+    ///
+    /// @return a [List] of [MessageTopLevelComponentUnion]s
+    public List<MessageTopLevelComponentUnion> topLevelComponents() {
+        return reply.getComponents();
+    }
+
     public List<MessageEmbed> embeds() {
         return reply.getEmbeds();
     }
 
     public ButtonInvocation button(String button) {
-        return new ButtonInvocation(context, customId(button), invocation.lastMessage());
+        return button(context.klass(), button);
+    }
+
+    /// Clicks a button that is defined in the given class.
+    ///
+    /// @param origin the [Class] defining the button
+    /// @param button the name of the button method
+    /// @return the [ButtonInvocation]
+    public ButtonInvocation button(Class<?> origin, String button) {
+        return new ButtonInvocation(context, customId(origin, button), invocation.lastMessage());
     }
 
     public StringSelectInvocation stringSelect(String menu) {
-        return new StringSelectInvocation(context, customId(menu), invocation.lastMessage());
+        return new StringSelectInvocation(context, customId(context.klass(), menu), invocation.lastMessage());
     }
 
     public EntitySelectInvocation entitySelect(String menu) {
-        return new EntitySelectInvocation(context, customId(menu), invocation.lastMessage());
+        return new EntitySelectInvocation(context, customId(context.klass(), menu), invocation.lastMessage());
     }
 
     public List<ActionComponent> components() {
@@ -73,7 +91,7 @@ public final class MessageEventReply extends EventReply {
     }
 
     private <T extends ActionComponent> Optional<T> findComponent(String component, Class<T> type) {
-        String definitionId = definitionId(component);
+        String definitionId = definitionId(context.klass(), component);
         return components.stream()
                 .filter(type::isInstance)
                 .filter(it -> it.getCustomId() != null)
@@ -110,12 +128,12 @@ public final class MessageEventReply extends EventReply {
         return invocation.lastMessage();
     }
 
-    private String customId(String component) {
-        return new CustomId(runtimeId(component), definitionId(component)).merged();
+    private String customId(Class<?> origin, String component) {
+        return new CustomId(runtimeId(origin, component), definitionId(origin, component)).merged();
     }
 
-    private String runtimeId(String component) {
-        String definitionId = definitionId(component);
+    private String runtimeId(Class<?> origin, String component) {
+        String definitionId = definitionId(origin, component);
         return components.stream()
                 .map(ActionComponent::getCustomId)
                 .filter(Objects::nonNull)
@@ -126,7 +144,7 @@ public final class MessageEventReply extends EventReply {
                 .orElseThrow();
     }
 
-    private String definitionId(String component) {
-        return String.valueOf((context.klass().getName() + component).hashCode());
+    private String definitionId(Class<?> origin, String component) {
+        return String.valueOf((origin.getName() + component).hashCode());
     }
 }

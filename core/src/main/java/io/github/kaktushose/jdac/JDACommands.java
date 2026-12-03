@@ -1,10 +1,12 @@
 package io.github.kaktushose.jdac;
 
+import io.github.kaktushose.jdac.annotations.UnstableApi;
 import io.github.kaktushose.jdac.annotations.interactions.CommandScope;
 import io.github.kaktushose.jdac.annotations.interactions.EntityMenu;
 import io.github.kaktushose.jdac.annotations.interactions.Interaction;
 import io.github.kaktushose.jdac.annotations.interactions.StringMenu;
 import io.github.kaktushose.jdac.definitions.description.ClassFinder;
+import io.github.kaktushose.jdac.definitions.interactions.CommandRegistry;
 import io.github.kaktushose.jdac.definitions.interactions.CustomId;
 import io.github.kaktushose.jdac.definitions.interactions.component.ButtonDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.component.menu.SelectMenuDefinition;
@@ -14,7 +16,6 @@ import io.github.kaktushose.jdac.embeds.EmbedConfig;
 import io.github.kaktushose.jdac.embeds.EmbedDataSource;
 import io.github.kaktushose.jdac.embeds.internal.Embeds;
 import io.github.kaktushose.jdac.exceptions.internal.JDACException;
-import io.github.kaktushose.jdac.property.internal.IntrospectionEventManager;
 import io.github.kaktushose.jdac.internal.JDAContext;
 import io.github.kaktushose.jdac.internal.logging.JDACLogger;
 import io.github.kaktushose.jdac.internal.register.CommandUpdater;
@@ -23,6 +24,7 @@ import io.github.kaktushose.jdac.property.JDACProperty;
 import io.github.kaktushose.jdac.property.JDACScope;
 import io.github.kaktushose.jdac.property.events.FrameworkShutdownEvent;
 import io.github.kaktushose.jdac.property.events.FrameworkStartEvent;
+import io.github.kaktushose.jdac.property.internal.IntrospectionEventManager;
 import io.github.kaktushose.jdac.property.internal.JDACInternalProperties;
 import io.github.kaktushose.jdac.property.internal.JDACIntrospectionImpl;
 import io.github.kaktushose.jdac.property.internal.extension.Extensions;
@@ -61,9 +63,10 @@ public final class JDACommands {
         this.updater = new CommandUpdater(
                 jdaContext,
                 introspection.get(JDACProperty.GUILD_SCOPE_PROVIDER),
-                introspection.get(JDACInternalProperties.INTERACTION_REGISTRY),
+                introspection.get(JDACProperty.COMMAND_REGISTRY),
                 introspection.get(LOCALIZE_COMMANDS) ? introspection.get(LOCALIZATION_FUNCTION) : (_) -> Map.of()
         );
+        commands().updater(updater::update);
 
         this.jdaEventListener = new JDAEventListener();
     }
@@ -113,6 +116,7 @@ public final class JDACommands {
             ClassFinder classFinder = introspection.get(JDACProperty.MERGED_CLASS_FINDER);
 
             introspection.get(JDACInternalProperties.INTERACTION_REGISTRY).index(classFinder.search(Interaction.class), introspection.get(JDACProperty.GLOBAL_COMMAND_CONFIG));
+            commands().index();
             updater.updateAllCommands();
 
             introspection.get(JDACInternalProperties.JDA_CONTEXT).performTask(it -> it.addEventListener(jdaEventListener), false);
@@ -143,12 +147,30 @@ public final class JDACommands {
         }
     }
 
-    /// Updates all slash commands that are registered with [CommandScope#GUILD]
-    public void updateGuildCommands() {
-        updateGuildCommands(List.of());
+    /// Gets the [CommandRegistry] mapping the commands known to Discord to their definitions. Commands are registered
+    /// and unregistered at runtime with it.
+    ///
+    /// @return the [CommandRegistry]
+    @UnstableApi
+    public CommandRegistry commands() {
+        return introspection.get(JDACProperty.COMMAND_REGISTRY);
     }
 
-    /// Updates all slash commands that are registered with [CommandScope#GUILD] for the given [Guild]s.
+    /// Updates all global commands, the ones defined in code with [CommandScope#GLOBAL] and the ones registered at
+    /// runtime.
+    public void updateGlobalCommands() {
+        updater.updateGlobalCommands();
+    }
+
+    /// Updates the guild commands of every guild whose runtime commands changed since its last update. If commands
+    /// defined in code use [CommandScope#GUILD], every guild is updated, as the
+    /// [io.github.kaktushose.jdac.scope.GuildScopeProvider] may assign them to other guilds than before.
+    public void updateGuildCommands() {
+        updater.updateChangedGuildCommands();
+    }
+
+    /// Updates the guild commands of the given [Guild]s, the ones defined in code with [CommandScope#GUILD] and the ones
+    /// registered at runtime. The given guilds count as updated, their recorded runtime changes are cleared.
     ///
     /// @param guilds a [Collection] of guilds to update.
     public void updateGuildCommands(Collection<Guild> guilds) {

@@ -19,6 +19,7 @@ import io.github.kaktushose.jdac.testing.invocation.components.StringSelectInvoc
 import dev.goldmensch.fluava.Fluava;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.hooks.IEventManager;
@@ -58,6 +59,13 @@ public class TestScenario {
         return new Builder(mock(JDA.class), klass).create();
     }
 
+    /// Gets the [JDACommands] instance of this scenario.
+    ///
+    /// @return the [JDACommands] instance
+    public JDACommands jdaCommands() {
+        return context.jdaCommands();
+    }
+
     public SlashCommandInvocation slash(String command) {
         return new SlashCommandInvocation(context, command);
     }
@@ -74,6 +82,13 @@ public class TestScenario {
         return new EntitySelectInvocation(context, customId(menu), null);
     }
 
+    /// Gets the [CommandData] of all commands sent to Discord, in the order they were sent.
+    ///
+    /// @return an unmodifiable [List] of [CommandData]
+    public List<CommandData> commands() {
+        return List.copyOf(context.commands());
+    }
+
     public Optional<SlashCommandData> command(String command) {
         return context.commands().stream()
                 .filter(SlashCommandData.class::isInstance)
@@ -87,6 +102,10 @@ public class TestScenario {
     }
 
     public ContextCommandInvocation<Message> context(String command, Message target) {
+        return new ContextCommandInvocation<>(context, command, target);
+    }
+
+    public ContextCommandInvocation<Member> context(String command, Member target) {
         return new ContextCommandInvocation<>(context, command, target);
     }
 

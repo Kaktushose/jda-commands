@@ -2,6 +2,7 @@ package io.github.kaktushose.jdac;
 
 import io.github.kaktushose.jdac.definitions.description.ClassFinder;
 import io.github.kaktushose.jdac.definitions.description.Descriptor;
+import io.github.kaktushose.jdac.definitions.interactions.CommandRegistry;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionDefinition.ReplyConfig;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionRegistry;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition.CommandConfig;
@@ -368,6 +369,7 @@ public class JDACBuilder {
                                 ctx.get(DESCRIPTOR)
                         ))
                         .addFallback(DEFINITIONS, ctx -> ctx.get(INTERACTION_REGISTRY))
+                        .addFallback(COMMAND_REGISTRY, ctx -> new CommandRegistry(ctx.get(INTERACTION_REGISTRY)))
                         .addFallback(MIDDLEWARES, _ -> middlewares)
                         .addFallback(TYPE_ADAPTERS, _ -> typeAdapters)
                         .addFallback(LOCALIZATION_FUNCTION, JDACLocalizationFunction.PROVIDER_FUNC);

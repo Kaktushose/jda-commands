@@ -15,6 +15,7 @@ import net.dv8tion.jda.api.interactions.commands.DefaultMemberPermissions;
 import net.dv8tion.jda.api.interactions.commands.build.CommandData;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import net.dv8tion.jda.api.interactions.commands.localization.LocalizationFunction;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.List;
@@ -25,7 +26,8 @@ import java.util.Optional;
 /// @param classDescription  the [ClassDescription] of the declaring class of the [#methodDescription()]
 /// @param methodDescription the [MethodDescription] of the method this definition is bound to
 /// @param permissions       a [Collection] of permissions for this command
-/// @param name              the name of the command
+/// @param signature         the [ContextSignature] or `null` if the command is
+///                          [dynamic][io.github.kaktushose.jdac.annotations.interactions.Command#dynamic()]
 /// @param commandType       the [Command.Type] of this command
 /// @param commandConfig     the [CommandConfig] to use
 @UnstableApi
@@ -33,7 +35,7 @@ public record ContextCommandDefinition(
         ClassDescription classDescription,
         MethodDescription methodDescription,
         Collection<String> permissions,
-        String name,
+        @Nullable ContextSignature signature,
         Command.Type commandType,
         CommandConfig commandConfig
 ) implements CommandDefinition {
@@ -44,6 +46,7 @@ public record ContextCommandDefinition(
     public static ContextCommandDefinition build(MethodBuildContext context) {
         var method = context.method();
         var command = method.annotation(io.github.kaktushose.jdac.annotations.interactions.Command.class);
+        Helpers.checkDynamic(context.clazz(), method, command);
 
         switch (command.type()) {
             case USER -> Helpers.checkSignatureUserContext(method);
@@ -61,7 +64,7 @@ public record ContextCommandDefinition(
                 context.clazz(),
                 method,
                 Helpers.permissions(context),
-                command.value(),
+                command.dynamic() ? null : new ContextSignature(command.value()),
                 command.type(),
                 commandConfig
         );
@@ -74,15 +77,28 @@ public record ContextCommandDefinition(
         return types[0] != InteractionContextType.GUILD;
     }
 
-    /// Transforms this definition into [CommandData].
+    /// Transforms this definition into [CommandData] using its [ContextSignature].
+    ///
+    /// @return the [CommandData]
+    /// @throws IllegalStateException if the command is dynamic and thus has no [ContextSignature]
+    /// @see #toJDAEntity(ContextSignature)
+    @Override
+    public CommandData toJDAEntity() {
+        if (signature == null) {
+            throw Helpers.missingSignature(this);
+        }
+        return toJDAEntity(signature);
+    }
+
+    /// Transforms this definition into [CommandData] with the name of the given [ContextSignature].
     ///
     /// This does not call [CommandData#setLocalizationFunction(LocalizationFunction)]!
     ///
+    /// @param signature the [ContextSignature] to use
     /// @return the [CommandData]
-    @Override
-    public CommandData toJDAEntity() {
+    public CommandData toJDAEntity(ContextSignature signature) {
         try {
-            var command = Commands.context(commandType, name);
+            var command = Commands.context(commandType, signature.name());
             command.setContexts(commandConfig.context());
             command.setIntegrationTypes(commandConfig.integration())
                     .setNSFW(commandConfig.isNSFW())
@@ -95,6 +111,8 @@ public record ContextCommandDefinition(
 
     @Override
     public String displayName() {
-        return name;
+        return signature == null
+                ? Helpers.methodName(classDescription, methodDescription)
+                : signature.name();
     }
 }

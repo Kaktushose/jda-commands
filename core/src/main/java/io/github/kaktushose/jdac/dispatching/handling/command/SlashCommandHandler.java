@@ -10,14 +10,11 @@ import io.github.kaktushose.jdac.exceptions.InternalException;
 import io.github.kaktushose.jdac.internal.Helpers;
 import io.github.kaktushose.jdac.property.JDACProperty;
 import io.github.kaktushose.jdac.property.internal.JDACIntrospectionImpl;
-import io.github.kaktushose.proteus.Proteus;
 import io.github.kaktushose.proteus.conversion.ConversionResult;
 import io.github.kaktushose.proteus.type.Type;
-import net.dv8tion.jda.api.entities.*;
-import net.dv8tion.jda.api.entities.channel.unions.GuildChannelUnion;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
-import net.dv8tion.jda.api.interactions.commands.OptionType;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -49,16 +46,23 @@ public final class SlashCommandHandler extends EventHandler<SlashCommandInteract
 
     @Override
     @Nullable protected PreparationResult prepare(SlashCommandInteractionEvent event, Runtime runtime) {
-        SlashCommandDefinition command = interactionRegistry.find(SlashCommandDefinition.class, true, it ->
-                it.name().equals(event.getFullCommandName())
-        );
+        String name = event.getFullCommandName();
+        Long guild = event.getGuild() == null ? null : event.getGuild().getIdLong();
+        SlashCommandDefinition command = commandRegistry.find(guild, Command.Type.SLASH, name)
+                .map(entry -> (SlashCommandDefinition) entry.definition())
+                .orElse(null);
+        if (command == null) {
+            log.warn("Received unknown slash command \"{}\", it was probably unregistered without updating the commands", name);
+            event.deferReply(true).queue();
+            Helpers.sendTimedOutMessage(event, event.getHook(), errorMessageFactory, runtimeIntrospection.get(JDACProperty.GLOBAL_REPLY_CONFIG));
+            return null;
+        }
 
         // Scope values needed for user locale in proteus mapper, see type adapter
         return parseArguments(command, event).map(args -> new PreparationResult(command, args)).orElse(null);
 
     }
 
-    @SuppressWarnings("unchecked")
     private Optional<List<@Nullable Object>> parseArguments(SlashCommandDefinition command, SlashCommandInteractionEvent event) {
         List<@Nullable OptionMapping> optionMappings = command
                 .commandOptions()
@@ -76,7 +80,6 @@ public final class SlashCommandHandler extends EventHandler<SlashCommandInteract
             throw new InternalException("command-input-mismatch");
         }
 
-        Proteus proteus = Proteus.global();
         for (int i = 0; i < optionDataDefinitions.size(); i++) {
             OptionDataDefinition optionData = optionDataDefinitions.get(i);
             OptionMapping optionMapping = optionMappings.get(i);
@@ -84,11 +87,8 @@ public final class SlashCommandHandler extends EventHandler<SlashCommandInteract
                 parsedArguments.add(DEFAULT_MAPPINGS.getOrDefault(optionData.declaredType(), null));
                 continue;
             }
-            Type<?> sourceType = toType(optionMapping);
-            Type<?> targetType = Type.of(optionData.resolvedType());
-
-            log.debug("Trying to adapt input '{}' as type '{}' to type '{}'", optionMapping, sourceType, targetType);
-            ConversionResult<?> result = proteus.convert(toValue(optionMapping), (Type<Object>) sourceType, (Type<Object>) targetType);
+            log.debug("Trying to adapt input '{}' to type '{}'", optionMapping, optionData.resolvedType());
+            ConversionResult<?> result = OptionConverter.convert(optionMapping, optionData.resolvedType());
 
             switch (result) {
                 case ConversionResult.Success<?>(Object success, boolean _) -> {
@@ -119,52 +119,4 @@ public final class SlashCommandHandler extends EventHandler<SlashCommandInteract
         }
         return Optional.of(parsedArguments);
     }
-
-    private Type<?> toType(OptionMapping optionMapping) {
-        OptionType type = optionMapping.getType();
-        return switch (type) {
-            case STRING -> Type.of(String.class);
-            case INTEGER -> Type.of(Long.class);
-            case BOOLEAN -> Type.of(Boolean.class);
-            case USER -> {
-                Member member = optionMapping.getAsMember();
-                if (member == null) {
-                    yield Type.of(User.class);
-                }
-                yield Type.of(Member.class);
-            }
-            case CHANNEL -> Type.of(GuildChannelUnion.class);
-            case ROLE -> Type.of(Role.class);
-            case MENTIONABLE -> Type.of(IMentionable.class);
-            case NUMBER -> Type.of(Double.class);
-            case ATTACHMENT -> Type.of(Message.Attachment.class);
-            case UNKNOWN, SUB_COMMAND, SUB_COMMAND_GROUP -> throw new InternalException(
-                    "invalid-option-type", entry("type", type.name())
-            );
-        };
-    }
-
-    private Object toValue(OptionMapping optionMapping) {
-        return switch (optionMapping.getType()) {
-            case STRING -> optionMapping.getAsString();
-            case INTEGER -> optionMapping.getAsLong();
-            case BOOLEAN -> optionMapping.getAsBoolean();
-            case USER -> {
-                Member member = optionMapping.getAsMember();
-                if (member == null) {
-                    yield optionMapping.getAsUser();
-                }
-                yield member;
-            }
-            case CHANNEL -> optionMapping.getAsChannel();
-            case ROLE -> optionMapping.getAsRole();
-            case MENTIONABLE -> optionMapping.getAsMentionable();
-            case NUMBER -> optionMapping.getAsDouble();
-            case ATTACHMENT -> optionMapping.getAsAttachment();
-            case UNKNOWN, SUB_COMMAND, SUB_COMMAND_GROUP -> throw new InternalException(
-                    "invalid-option-type", entry("type", optionMapping.getName())
-            );
-        };
-    }
-
 }
