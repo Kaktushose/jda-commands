@@ -32,6 +32,7 @@ public final class CommandUpdater {
     private final GuildScopeProvider guildScopeProvider;
     private final CommandRegistry commandRegistry;
     private final LocalizationFunction localizationFunction;
+    private final Object lock = new Object();
 
     /// Constructs a new CommandUpdater.
     public CommandUpdater(JDAContext jdaContext,
@@ -75,46 +76,80 @@ public final class CommandUpdater {
         return commands;
     }
 
-    /// Sends all global commands to Discord.
+    /// Sends all global commands to Discord. Updates are built and queued one after another, thus an update built
+    /// from an older state of the [CommandRegistry] is never sent after a newer one.
     public void updateGlobalCommands() {
-        log.debug("Updating global commands...");
-        var commands = commandData(commandRegistry.global(), localizationFunction);
-        commands.addAll(commandRegistry.runtimeGlobal(localizationFunction));
-        jdaContext.performTask(jda -> jda.updateCommands().addCommands(commands).queue(), false);
-        log.debug("Registered global command(s): {}", commands.stream().map(CommandData::getName).collect(Collectors.toSet()));
+        synchronized (lock) {
+            log.debug("Updating global commands...");
+            commandRegistry.updatedGlobal();
+            var commands = commandData(commandRegistry.global(), localizationFunction);
+            commands.addAll(commandRegistry.runtimeGlobal(localizationFunction));
+            jdaContext.performTask(jda -> jda.updateCommands().addCommands(commands).queue(), false);
+            log.debug("Registered global command(s): {}", commands.stream().map(CommandData::getName).collect(Collectors.toSet()));
+        }
     }
 
-    /// Sends the guild commands to Discord.
+    /// Sends the guild commands to Discord. Updates are built and queued one after another, thus an update built from
+    /// an older state of the [CommandRegistry] is never sent after a newer one.
+    ///
+    /// @param guilds the guilds to update or `null` to update every cached guild
     public void updateGuildCommands(@Nullable Collection<Guild> guilds) {
-        log.debug("Updating guild commands...");
-        var guildMapping = getGuildMapping();
+        synchronized (lock) {
+            log.debug("Updating guild commands...");
+            if (guilds == null) {
+                commandRegistry.takeChangedGuilds();
+            } else {
+                commandRegistry.updated(guilds.stream().map(Guild::getIdLong).toList());
+            }
+            var guildMapping = getGuildMapping();
 
-        Stream<Guild> update;
-        if (guilds == null) {
-            update = jdaContext.getGuildCache().stream();
-        } else {
-            update = guilds.stream();
+            Stream<Guild> update = guilds == null ? jdaContext.getGuildCache().stream() : guilds.stream();
+            update.forEach(guild -> {
+                log.debug("Updating guild commands for guild: {}", guild);
+                var commands = guildMapping.getOrDefault(guild.getIdLong(), Collections.emptySet());
+
+                guild.updateCommands().addCommands(commands).queue();
+                log.debug("Registered guild command(s) {} for {}", commands.stream().map(CommandData::getName).collect(Collectors.toSet()), guild);
+            });
         }
+    }
 
-        update.forEach(guild -> {
-            log.debug("Updating guild commands for guild: {}", guild);
-            var commands = guildMapping.getOrDefault(guild.getIdLong(), Collections.emptySet());
+    /// Sends the guild commands of every guild whose runtime commands changed to Discord. If commands defined in code
+    /// use [io.github.kaktushose.jdac.annotations.interactions.CommandScope#GUILD], every cached guild is updated, as
+    /// the [GuildScopeProvider] may assign them to other guilds than before.
+    public void updateChangedGuildCommands() {
+        synchronized (lock) {
+            if (commandRegistry.scoped().isEmpty()) {
+                updateGuildCommandsById(commandRegistry.takeChangedGuilds());
+            } else {
+                updateGuildCommands(null);
+            }
+        }
+    }
 
-            guild.updateCommands().addCommands(commands).queue();
-            log.debug("Registered guild command(s) {} for {}", commands.stream().map(CommandData::getName).collect(Collectors.toSet()), guild);
-        });
+    /// Sends the global commands if they changed and the guild commands of every changed guild to Discord.
+    ///
+    /// @param changes the [CommandRegistry.Changes] to send
+    public void update(CommandRegistry.Changes changes) {
+        if (changes.global()) {
+            updateGlobalCommands();
+        }
+        updateGuildCommandsById(changes.guilds());
     }
 
     /// Sends the guild commands of the guilds with the given ids to Discord. Ids of guilds that aren't in the guild
-    /// cache are skipped, the next update of all guilds covers them.
+    /// cache are recorded as changed in the [CommandRegistry] again, the next [#updateChangedGuildCommands()] retries
+    /// them.
     ///
     /// @param ids the ids of the guilds to update
     public void updateGuildCommandsById(Set<Long> ids) {
         List<Guild> guilds = new ArrayList<>();
+        List<Long> uncached = new ArrayList<>();
         for (long id : ids) {
             Guild guild = jdaContext.getGuildCache().getElementById(id);
             if (guild == null) {
-                log.debug("Skipping command update for guild {}, it isn't cached", id);
+                log.debug("Postponing command update for guild {}, it isn't cached", id);
+                uncached.add(id);
             } else {
                 guilds.add(guild);
             }
@@ -122,6 +157,7 @@ public final class CommandUpdater {
         if (!guilds.isEmpty()) {
             updateGuildCommands(guilds);
         }
+        commandRegistry.notUpdated(uncached);
     }
 
     private Map<Long, Set<CommandData>> getGuildMapping() {

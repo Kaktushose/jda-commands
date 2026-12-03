@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
@@ -49,9 +50,18 @@ import static io.github.kaktushose.jdac.message.placeholder.Entry.entry;
 /// root name of a command type is either used by global commands or by guild commands, but never by both, and never by
 /// a command defined in code and a command registered at runtime.
 ///
-/// Registering and unregistering doesn't update the commands at Discord. Make all changes first and then call
-/// [io.github.kaktushose.jdac.JDACommands#updateGuildCommands(Collection)] or
-/// [io.github.kaktushose.jdac.JDACommands#updateGlobalCommands()].
+/// Registering and unregistering doesn't update the commands at Discord right away. The registry records the guilds
+/// whose commands changed and whether global commands changed. Afterwards
+/// [io.github.kaktushose.jdac.JDACommands#updateGuildCommands()] updates the changed guilds, or every guild if commands
+/// defined in code use [CommandScope#GUILD], and [io.github.kaktushose.jdac.JDACommands#updateGlobalCommands()] updates
+/// the global commands. A [CommandSession] records its own changes and sends them when it is flushed or closed:
+///
+/// ```java
+/// try (CommandSession session = jdaCommands.commands().session()) {
+///     session.register(Set.of(guildId), new CommandSpec("docs install", "How to install", target));
+///     session.unregister(otherGuildId, "old");
+/// }
+/// ```
 ///
 /// This class is thread safe.
 @UnstableApi
@@ -64,6 +74,9 @@ public final class CommandRegistry {
     private final Map<Key, Registration> runtime = new ConcurrentHashMap<>();
     private volatile List<CommandEntry> global = List.of();
     private volatile List<CommandEntry> scoped = List.of();
+    private final Object lock = new Object();
+    private final CommandLog changes = new CommandLog();
+    private volatile @Nullable Consumer<Changes> updater;
 
     /// Constructs a new CommandRegistry.
     ///
@@ -74,9 +87,78 @@ public final class CommandRegistry {
 
     /// Adds every [CommandDefinition] of the [InteractionRegistry] that has a signature.
     @ApiStatus.Internal
-    public synchronized void index() {
-        global = annotated(CommandScope.GLOBAL);
-        scoped = annotated(CommandScope.GUILD);
+    public void index() {
+        synchronized (lock) {
+            global = annotated(CommandScope.GLOBAL);
+            scoped = annotated(CommandScope.GUILD);
+        }
+    }
+
+    /// Sets the action sending [Changes] to Discord.
+    ///
+    /// @param updater the action sending the [Changes]
+    @ApiStatus.Internal
+    public void updater(Consumer<Changes> updater) {
+        this.updater = updater;
+    }
+
+    /// Opens a [CommandSession] that records its own changes and sends them to Discord when it is flushed or closed.
+    ///
+    /// @return a new [CommandSession]
+    public CommandSession session() {
+        return new CommandSession(this);
+    }
+
+    /// Removes the changed guilds from the changes recorded by this registry and returns them.
+    ///
+    /// @return the ids of the guilds whose runtime commands changed since the last update
+    @ApiStatus.Internal
+    public Set<Long> takeChangedGuilds() {
+        synchronized (lock) {
+            return changes.takeGuilds();
+        }
+    }
+
+    /// Removes the given guilds from the changes recorded by this registry.
+    ///
+    /// @param guilds the ids of the updated guilds
+    @ApiStatus.Internal
+    public void updated(Collection<Long> guilds) {
+        synchronized (lock) {
+            changes.remove(guilds);
+        }
+    }
+
+    /// Records the given guilds as changed again, because their update couldn't be sent.
+    ///
+    /// @param guilds the ids of the guilds that weren't updated
+    @ApiStatus.Internal
+    public void notUpdated(Collection<Long> guilds) {
+        synchronized (lock) {
+            changes.add(guilds);
+        }
+    }
+
+    /// Removes the global commands from the changes recorded by this registry.
+    @ApiStatus.Internal
+    public void updatedGlobal() {
+        synchronized (lock) {
+            changes.takeGlobal();
+        }
+    }
+
+    void flush(CommandLog changeLog) {
+        Consumer<Changes> current = updater;
+        if (current == null) {
+            throw new IllegalStateException("Commands can't be updated before JDACommands is started");
+        }
+        Changes drained;
+        synchronized (lock) {
+            drained = changeLog.drain();
+        }
+        if (!drained.isEmpty()) {
+            current.accept(drained);
+        }
     }
 
     private List<CommandEntry> annotated(CommandScope scope) {
@@ -99,33 +181,39 @@ public final class CommandRegistry {
     /// @throws ConfigurationException      if a command defined in code uses the root name or if a runtime command with
     ///                                     the same root name is already registered for one of the guilds or in the
     ///                                     other [CommandScope]
-    public synchronized void register(Set<Long> guilds, CommandSpec... specs) {
-        if (specs.length == 0) {
-            throw new IllegalArgumentException("At least one CommandSpec is required");
-        }
-        String root = specs[0].name().split(" ")[0];
-        String description = null;
-        List<CommandEntry> entries = new ArrayList<>();
-        for (CommandSpec spec : specs) {
-            if (!spec.name().split(" ")[0].equals(root)) {
-                throw new InvalidDeclarationException("runtime-command-root", entry("name", root));
+    public void register(Set<Long> guilds, CommandSpec... specs) {
+        register(changes, guilds, specs);
+    }
+
+    void register(CommandLog changeLog, Set<Long> guilds, CommandSpec... specs) {
+        synchronized (lock) {
+            if (specs.length == 0) {
+                throw new IllegalArgumentException("At least one CommandSpec is required");
             }
-            CommandTarget target = spec.target();
-            if (target == null) {
-                if (!spec.name().equals(root) || description != null) {
-                    throw new InvalidDeclarationException("command-spec-root", entry("name", root));
+            String root = specs[0].name().split(" ")[0];
+            String description = null;
+            List<CommandEntry> entries = new ArrayList<>();
+            for (CommandSpec spec : specs) {
+                if (!spec.name().split(" ")[0].equals(root)) {
+                    throw new InvalidDeclarationException("runtime-command-root", entry("name", root));
                 }
-                description = spec.description();
-                continue;
+                CommandTarget target = spec.target();
+                if (target == null) {
+                    if (!spec.name().equals(root) || description != null) {
+                        throw new InvalidDeclarationException("command-spec-root", entry("name", root));
+                    }
+                    description = spec.description();
+                    continue;
+                }
+                CommandDefinition definition = target(target, Command.Type.SLASH);
+                Helpers.checkCommandName(spec.name(), methodName(definition));
+                entries.add(new CommandEntry(spec.name(), spec.description(), Command.Type.SLASH, definition));
             }
-            CommandDefinition definition = target(target, Command.Type.SLASH);
-            Helpers.checkCommandName(spec.name(), methodName(definition));
-            entries.add(new CommandEntry(spec.name(), spec.description(), Command.Type.SLASH, definition));
+            if (entries.isEmpty() || (description != null && entries.stream().noneMatch(it -> it.name().contains(" ")))) {
+                throw new InvalidDeclarationException("command-spec-root", entry("name", root));
+            }
+            add(changeLog, root, Command.Type.SLASH, new Registration(List.copyOf(entries), null, description), guilds);
         }
-        if (entries.isEmpty() || (description != null && entries.stream().noneMatch(it -> it.name().contains(" ")))) {
-            throw new InvalidDeclarationException("command-spec-root", entry("name", root));
-        }
-        add(root, Command.Type.SLASH, new Registration(List.copyOf(entries), null, description), guilds);
     }
 
     /// Registers a command built as JDA [CommandData] and executed by the given method. Use this for commands whose
@@ -150,17 +238,23 @@ public final class CommandRegistry {
     /// @throws ConfigurationException      if a command defined in code uses the name or if a runtime command with the
     ///                                     same name is already registered for one of the guilds or in the other
     ///                                     [CommandScope]
-    public synchronized void register(Set<Long> guilds, CommandData data, CommandTarget target) {
-        String description = "";
-        if (data instanceof SlashCommandData slash) {
-            if (!slash.getSubcommands().isEmpty() || !slash.getSubcommandGroups().isEmpty()) {
-                throw new InvalidDeclarationException("command-data-subcommands", entry("name", data.getName()));
+    public void register(Set<Long> guilds, CommandData data, CommandTarget target) {
+        register(changes, guilds, data, target);
+    }
+
+    void register(CommandLog changeLog, Set<Long> guilds, CommandData data, CommandTarget target) {
+        synchronized (lock) {
+            String description = "";
+            if (data instanceof SlashCommandData slash) {
+                if (!slash.getSubcommands().isEmpty() || !slash.getSubcommandGroups().isEmpty()) {
+                    throw new InvalidDeclarationException("command-data-subcommands", entry("name", data.getName()));
+                }
+                description = slash.getDescription();
             }
-            description = slash.getDescription();
+            CommandDefinition definition = dataTarget(target, data.getType());
+            CommandEntry entry = new CommandEntry(data.getName(), description, data.getType(), definition);
+            add(changeLog, entry.root(), data.getType(), new Registration(List.of(entry), copy(data), null), guilds);
         }
-        CommandDefinition definition = dataTarget(target, data.getType());
-        CommandEntry entry = new CommandEntry(data.getName(), description, data.getType(), definition);
-        add(entry.root(), data.getType(), new Registration(List.of(entry), copy(data), null), guilds);
     }
 
     /// Registers a slash command with sub commands built as JDA [SlashCommandData]. Each sub command is executed by
@@ -184,16 +278,22 @@ public final class CommandRegistry {
     /// @throws ConfigurationException      if a command defined in code uses the name or if a runtime command with the
     ///                                     same name is already registered for one of the guilds or in the other
     ///                                     [CommandScope]
-    public synchronized void register(Set<Long> guilds, SlashCommandData data, Map<String, CommandTarget> targets) {
-        Map<String, String> leaves = leaves(data);
-        if (!leaves.keySet().equals(targets.keySet())) {
-            throw new InvalidDeclarationException("command-targets", entry("name", data.getName()),
-                    entry("commands", leaves.keySet()), entry("targets", targets.keySet()));
+    public void register(Set<Long> guilds, SlashCommandData data, Map<String, CommandTarget> targets) {
+        register(changes, guilds, data, targets);
+    }
+
+    void register(CommandLog changeLog, Set<Long> guilds, SlashCommandData data, Map<String, CommandTarget> targets) {
+        synchronized (lock) {
+            Map<String, String> leaves = leaves(data);
+            if (!leaves.keySet().equals(targets.keySet())) {
+                throw new InvalidDeclarationException("command-targets", entry("name", data.getName()),
+                        entry("commands", leaves.keySet()), entry("targets", targets.keySet()));
+            }
+            List<CommandEntry> entries = new ArrayList<>();
+            leaves.forEach((name, description) -> entries.add(
+                    new CommandEntry(name, description, Command.Type.SLASH, dataTarget(targets.get(name), Command.Type.SLASH))));
+            add(changeLog, data.getName(), Command.Type.SLASH, new Registration(List.copyOf(entries), copy(data), null), guilds);
         }
-        List<CommandEntry> entries = new ArrayList<>();
-        leaves.forEach((name, description) -> entries.add(
-                new CommandEntry(name, description, Command.Type.SLASH, dataTarget(targets.get(name), Command.Type.SLASH))));
-        add(data.getName(), Command.Type.SLASH, new Registration(List.copyOf(entries), copy(data), null), guilds);
     }
 
     private static Map<String, String> leaves(SlashCommandData data) {
@@ -234,7 +334,7 @@ public final class CommandRegistry {
         return definition;
     }
 
-    private void add(String root, Command.Type type, Registration registration, Set<Long> guilds) {
+    private void add(CommandLog changeLog, String root, Command.Type type, Registration registration, Set<Long> guilds) {
         for (CommandEntry entry : registration.entries()) {
             annotated().filter(it -> clashes(it, entry)).findFirst().ifPresent(existing -> {
                 throw duplicate(entry, existing);
@@ -253,6 +353,7 @@ public final class CommandRegistry {
             runtime.put(new Key(null, root, type), registration);
         }
         guilds.forEach(guild -> runtime.put(new Key(guild, root, type), registration));
+        changeLog.record(guilds);
         log.debug("Registered runtime command(s) {} for guild(s) {}",
                 registration.entries().stream().map(CommandEntry::displayName).toList(),
                 guilds.isEmpty() ? "GLOBAL" : guilds);
@@ -263,8 +364,8 @@ public final class CommandRegistry {
     ///
     /// @param root the root name of the command
     /// @return `true` if a global runtime command with the given root name was registered
-    public synchronized boolean unregister(String root) {
-        return remove(null, root);
+    public boolean unregister(String root) {
+        return unregister(changes, null, root);
     }
 
     /// Unregisters every runtime command with the given root name for the given guild, including all its sub commands
@@ -274,16 +375,21 @@ public final class CommandRegistry {
     /// @param guild the id of the guild
     /// @param root  the root name of the command
     /// @return `true` if a runtime command with the given root name was registered for the guild
-    public synchronized boolean unregister(long guild, String root) {
-        return remove(guild, root);
+    public boolean unregister(long guild, String root) {
+        return unregister(changes, guild, root);
     }
 
-    private boolean remove(@Nullable Long guild, String root) {
-        boolean removed = false;
-        for (Command.Type type : TYPES) {
-            removed |= runtime.remove(new Key(guild, root, type)) != null;
+    boolean unregister(CommandLog changeLog, @Nullable Long guild, String root) {
+        synchronized (lock) {
+            boolean removed = false;
+            for (Command.Type type : TYPES) {
+                removed |= runtime.remove(new Key(guild, root, type)) != null;
+            }
+            if (removed) {
+                changeLog.record(guild == null ? Set.of() : Set.of(guild));
+            }
+            return removed;
         }
-        return removed;
     }
 
     /// Attempts to find the [CommandEntry] of an invoked command. Runtime commands of the guild take precedence over
@@ -451,6 +557,21 @@ public final class CommandRegistry {
     }
 
     private record Key(@Nullable Long guild, String root, Command.Type type) { }
+
+    /// The changes to send to Discord.
+    ///
+    /// @param global whether the global commands changed
+    /// @param guilds the ids of the guilds whose commands changed
+    @ApiStatus.Internal
+    public record Changes(boolean global, Set<Long> guilds) {
+
+        /// Whether nothing changed.
+        ///
+        /// @return `true` if neither the global commands nor the commands of a guild changed
+        public boolean isEmpty() {
+            return !global && guilds.isEmpty();
+        }
+    }
 
     private record Registration(List<CommandEntry> entries, @Nullable CommandData data, @Nullable String description) { }
 }

@@ -66,6 +66,7 @@ public final class JDACommands {
                 introspection.get(JDACProperty.COMMAND_REGISTRY),
                 introspection.get(LOCALIZE_COMMANDS) ? introspection.get(LOCALIZATION_FUNCTION) : (_) -> Map.of()
         );
+        commands().updater(updater::update);
 
         this.jdaEventListener = new JDAEventListener();
     }
@@ -155,14 +156,17 @@ public final class JDACommands {
         return introspection.get(JDACProperty.COMMAND_REGISTRY);
     }
 
-    /// Updates all slash commands that are registered with [CommandScope#GLOBAL].
+    /// Updates all global commands, the ones defined in code with [CommandScope#GLOBAL] and the ones registered at
+    /// runtime.
     public void updateGlobalCommands() {
         updater.updateGlobalCommands();
     }
 
-    /// Updates all slash commands that are registered with [CommandScope#GUILD]
+    /// Updates the guild commands of every guild whose runtime commands changed since its last update. If commands
+    /// defined in code use [CommandScope#GUILD], every guild is updated, as the
+    /// [io.github.kaktushose.jdac.scope.GuildScopeProvider] may assign them to other guilds than before.
     public void updateGuildCommands() {
-        updater.updateGuildCommands(null);
+        updater.updateChangedGuildCommands();
     }
 
     /// Updates all slash commands that are registered with [CommandScope#GUILD] for the given [Guild]s.

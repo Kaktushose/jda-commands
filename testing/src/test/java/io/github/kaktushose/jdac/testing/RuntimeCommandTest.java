@@ -401,7 +401,7 @@ class RuntimeCommandTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void allGuildsUpdateTest() {
+    void changedGuildsUpdateTest() {
         JDA jda = mock(JDA.class);
         JDACommands own = new TestScenario.Builder(jda, TestController.class).create().jdaCommands();
         own.commands().register(Set.of(10L, 11L), spec("install", "onOk"));
@@ -411,6 +411,8 @@ class RuntimeCommandTest {
         Guild eleven = guild(11L, second);
         SnowflakeCacheView<Guild> cache = mock(SnowflakeCacheView.class);
         when(cache.stream()).thenReturn(Stream.of(ten, eleven));
+        when(cache.getElementById(10L)).thenReturn(ten);
+        when(cache.getElementById(11L)).thenReturn(eleven);
         when(jda.getGuildCache()).thenReturn(cache);
 
         own.updateGuildCommands();
