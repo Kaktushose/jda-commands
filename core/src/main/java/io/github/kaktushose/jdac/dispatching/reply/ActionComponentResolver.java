@@ -14,10 +14,12 @@ import io.github.kaktushose.jdac.dispatching.reply.dynamic.menu.StringSelectComp
 import io.github.kaktushose.jdac.exceptions.internal.JDACException;
 import io.github.kaktushose.jdac.internal.logging.JDACLogger;
 import io.github.kaktushose.jdac.message.resolver.ComponentResolver;
+import net.dv8tion.jda.api.components.ActionComponent;
 import net.dv8tion.jda.api.components.actionrow.ActionRowChildComponent;
 import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.components.replacer.ComponentReplacer;
 import net.dv8tion.jda.api.components.selections.EntitySelectMenu;
+import net.dv8tion.jda.api.components.selections.SelectMenu;
 import net.dv8tion.jda.api.components.selections.StringSelectMenu;
 import org.slf4j.Logger;
 
@@ -48,12 +50,28 @@ sealed class ActionComponentResolver permits MessageReply, ModalReply {
         var definition = findDefinition(component, definitionId, className);
 
         int uniqueId = Objects.requireNonNullElse(definition.uniqueId(), -1);
+        final CustomId customId = createId(definition, component);
         ActionRowChildComponent item = switch (definition) {
             case ButtonDefinition buttonDefinition ->
-                    buttonDefinition.toJDAEntity(createId(definition, component.independent())).withDisabled(!component.enabled());
+                    buttonDefinition.toJDAEntity(createId(definition, component)).withDisabled(!component.enabled());
             case SelectMenuDefinition<?> menuDefinition ->
-                    menuDefinition.toJDAEntity(createId(definition, component.independent())).withDisabled(!component.enabled());
+                    menuDefinition.toJDAEntity(createId(definition, component)).withDisabled(!component.enabled());
         };
+
+        // All ActionRowComponents are ActionComponents
+        String itemCustomId = ((ActionComponent) item).getCustomId();
+
+        // check if custom id was overridden manually by user,
+        // if yes set the user-set custom id as the new payload
+        if (!customId.merged().equals(itemCustomId)) {
+            String modified = new CustomId(customId.runtimeId(), customId.definitionId(), itemCustomId).merged();
+
+            item = switch (item) {
+                case Button button -> button.withCustomId(modified);
+                case SelectMenu menu -> menu.createCopy().setCustomId(modified).build();
+                default -> throw new IllegalArgumentException("Can't be reached!");
+            };
+        }
 
         item = switch (component) {
             case ButtonComponent buttonComponent -> buttonComponent.callback().apply((Button) item);
@@ -93,9 +111,9 @@ sealed class ActionComponentResolver permits MessageReply, ModalReply {
         }
     }
 
-    private CustomId createId(InteractionDefinition definition, boolean independent) {
-        return independent
-                ? CustomId.independent(definition.definitionId())
-                : new CustomId(scopedRuntime().id(), definition.definitionId());
+    private CustomId createId(InteractionDefinition definition, Component<?, ?, ?, ?> component) {
+        return component.independent()
+                ? CustomId.independent(definition.definitionId(), component.payload())
+                : new CustomId(scopedRuntime().id(), definition.definitionId(), component.payload());
     }
 }

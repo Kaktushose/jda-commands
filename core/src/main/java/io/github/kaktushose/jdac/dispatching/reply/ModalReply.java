@@ -67,6 +67,6 @@ public final class ModalReply extends ActionComponentResolver {
         );
 
         log.debug("Replying to interaction \"{}\" with Modal: \"{}\". [Runtime={}]", definition.displayName(), modalDefinition.displayName(), scopedRuntime().id());
-        callback.replyModal(modalDefinition.toJDAEntity(new CustomId(scopedRuntime().id(), definitionId))).complete();
+        callback.replyModal(modalDefinition.toJDAEntity(new CustomId(scopedRuntime().id(), definitionId, ""))).complete();
     }
 }

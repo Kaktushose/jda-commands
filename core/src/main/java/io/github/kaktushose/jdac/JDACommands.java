@@ -111,7 +111,7 @@ public final class JDACommands {
             introspection.get(JDACInternalProperties.INTERACTION_REGISTRY).index(classFinder.search(Interaction.class), introspection.get(JDACProperty.GLOBAL_COMMAND_CONFIG));
             updater.updateAllCommands();
 
-            introspection.get(JDACInternalProperties.JDA_CONTEXT).performTask(jda -> jda.addEventListener(new JDAEventListener(jda, introspection)), false);
+            introspection.get(JDACInternalProperties.JDA_CONTEXT).performTask(jda -> jda.addEventListener(new JDAEventListener(jda)), false);
 
             log.debug("Run Extension#onStart()");
             extensions.callOnStart(this);
