@@ -1,6 +1,5 @@
 package io.github.kaktushose.jdac.internal.register;
 
-import io.github.kaktushose.jdac.definitions.interactions.CommandRegistry;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandEntry;
 import io.github.kaktushose.jdac.definitions.interactions.command.ContextCommandDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.command.ContextSignature;
@@ -30,14 +29,14 @@ public final class CommandUpdater {
     private static final Logger log = JDACLogger.getLogger(CommandUpdater.class);
     private final JDAContext jdaContext;
     private final GuildScopeProvider guildScopeProvider;
-    private final CommandRegistry commandRegistry;
+    private final CommandRegistryImpl commandRegistry;
     private final LocalizationFunction localizationFunction;
     private final Object lock = new Object();
 
     /// Constructs a new CommandUpdater.
     public CommandUpdater(JDAContext jdaContext,
                           GuildScopeProvider guildScopeProvider,
-                          CommandRegistry commandRegistry,
+                          CommandRegistryImpl commandRegistry,
                           LocalizationFunction localizationFunction) {
         this.jdaContext = jdaContext;
         this.guildScopeProvider = guildScopeProvider;
@@ -77,7 +76,7 @@ public final class CommandUpdater {
     }
 
     /// Sends all global commands to Discord. Updates are built and queued one after another, thus an update built
-    /// from an older state of the [CommandRegistry] is never sent after a newer one.
+    /// from an older state of the [CommandRegistryImpl] is never sent after a newer one.
     public void updateGlobalCommands() {
         synchronized (lock) {
             log.debug("Updating global commands...");
@@ -90,7 +89,7 @@ public final class CommandUpdater {
     }
 
     /// Sends the guild commands to Discord. Updates are built and queued one after another, thus an update built from
-    /// an older state of the [CommandRegistry] is never sent after a newer one. If JDA refuses the commands of a guild,
+    /// an older state of the [CommandRegistryImpl] is never sent after a newer one. If JDA refuses the commands of a guild,
     /// for example because the [GuildScopeProvider] assigns more commands than Discord allows, the error is logged and
     /// the other guilds are still updated. This applies at startup as well.
     ///
@@ -138,8 +137,8 @@ public final class CommandUpdater {
     /// Sends the guild commands of every changed guild and then the global commands if they changed to Discord. A guild
     /// whose update fails is logged and doesn't stop the others.
     ///
-    /// @param changes the [CommandRegistry.Changes] to send
-    public void update(CommandRegistry.Changes changes) {
+    /// @param changes the [CommandRegistryImpl.Changes] to send
+    public void update(CommandRegistryImpl.Changes changes) {
         updateGuildCommandsById(changes.guilds());
         if (changes.global()) {
             updateGlobalCommands();
@@ -147,7 +146,7 @@ public final class CommandUpdater {
     }
 
     /// Sends the guild commands of the guilds with the given ids to Discord. Ids of guilds that aren't in the guild
-    /// cache are recorded as changed in the [CommandRegistry] again, the next [#updateChangedGuildCommands()] retries
+    /// cache are recorded as changed in the [CommandRegistryImpl] again, the next [#updateChangedGuildCommands()] retries
     /// them.
     ///
     /// @param ids the ids of the guilds to update

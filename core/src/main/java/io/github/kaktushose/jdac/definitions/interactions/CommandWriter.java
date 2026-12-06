@@ -16,7 +16,7 @@ import java.util.Set;
 /// [io.github.kaktushose.jdac.JDACommands#updateGuildCommands()], and by the [CommandSession], which records them for
 /// itself and sends them when it is flushed or closed.
 @UnstableApi
-public interface CommandWriter {
+public sealed interface CommandWriter permits CommandRegistry, CommandSession {
 
     /// Registers a slash command whose options are the parameters of the methods the [CommandSpec]s reference. All
     /// specs share one root name and form one command, the names can define sub commands and sub command groups.

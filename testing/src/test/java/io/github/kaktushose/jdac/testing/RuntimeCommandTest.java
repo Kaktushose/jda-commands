@@ -345,13 +345,11 @@ class RuntimeCommandTest {
         assertFalse(commands.isTaken(12L, "install"));
         assertFalse(commands.isTaken(null, "install"));
         assertTrue(commands.isTaken(null, "group"));
-        assertEquals(1, commands.entries().stream().filter(entry -> entry.name().equals("install")).count());
-        assertEquals("onOk", commands.find(10L, net.dv8tion.jda.api.interactions.commands.Command.Type.SLASH, "install")
-                .orElseThrow()
-                .definition()
-                .methodDescription()
-                .name());
-        assertTrue(commands.find(12L, net.dv8tion.jda.api.interactions.commands.Command.Type.SLASH, "install").isEmpty());
+        assertEquals(List.of("onOk"), commands.entries().stream()
+                .filter(entry -> entry.name().equals("install"))
+                .map(entry -> entry.definition().methodDescription().name())
+                .toList());
+        assertEquals("ok", scenario.slash("install").guild(guild(10L, new ArrayList<>())).invoke().content());
     }
 
     @Test
@@ -574,7 +572,7 @@ class RuntimeCommandTest {
         assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), spec("a".repeat(33), "onOk")));
         assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), spec("docs " + "a".repeat(33), "onOk")));
         commands.register(Set.of(), spec("install-now_2", "onOk"));
-        assertTrue(commands.find(null, net.dv8tion.jda.api.interactions.commands.Command.Type.SLASH, "install-now_2").isPresent());
+        assertTrue(commands.isTaken(null, "install-now_2"));
         commands.unregister("install-now_2");
     }
 

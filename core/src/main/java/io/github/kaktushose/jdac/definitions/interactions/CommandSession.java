@@ -1,15 +1,7 @@
 package io.github.kaktushose.jdac.definitions.interactions;
 
 import io.github.kaktushose.jdac.annotations.UnstableApi;
-import io.github.kaktushose.jdac.definitions.interactions.command.CommandSpec;
-import io.github.kaktushose.jdac.definitions.interactions.command.CommandTarget;
-import io.github.kaktushose.jdac.exceptions.ConfigurationException;
-import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
-import net.dv8tion.jda.api.interactions.commands.build.CommandData;
-import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
-
-import java.util.Map;
-import java.util.Set;
+import io.github.kaktushose.jdac.internal.register.CommandSessionImpl;
 
 /// A [CommandWriter] that registers and unregisters runtime commands at the [CommandRegistry] and records which guilds
 /// and whether the global commands changed. [#flush()] and [#close()] send one update per changed guild and one for the
@@ -30,93 +22,18 @@ import java.util.Set;
 /// }
 /// ```
 @UnstableApi
-public final class CommandSession implements CommandWriter, AutoCloseable {
-
-    private final CommandRegistry registry;
-    private final CommandLog changes = new CommandLog();
-    private volatile boolean closed;
-
-    CommandSession(CommandRegistry registry) {
-        this.registry = registry;
-    }
-
-    /// {@inheritDoc}
-    ///
-    /// @throws IllegalArgumentException {@inheritDoc}
-    /// @throws InvalidDeclarationException {@inheritDoc}
-    /// @throws ConfigurationException {@inheritDoc}
-    /// @throws IllegalStateException if this session is closed
-    @Override
-    public void register(Set<Long> guilds, CommandSpec... specs) {
-        open();
-        registry.register(changes, guilds, specs);
-    }
-
-    /// {@inheritDoc}
-    ///
-    /// @throws InvalidDeclarationException {@inheritDoc}
-    /// @throws ConfigurationException {@inheritDoc}
-    /// @throws IllegalStateException if this session is closed
-    @Override
-    public void register(Set<Long> guilds, CommandData data, CommandTarget target) {
-        open();
-        registry.register(changes, guilds, data, target);
-    }
-
-    /// {@inheritDoc}
-    ///
-    /// @throws InvalidDeclarationException {@inheritDoc}
-    /// @throws ConfigurationException {@inheritDoc}
-    /// @throws IllegalStateException if this session is closed
-    @Override
-    public void register(Set<Long> guilds, SlashCommandData data, Map<String, CommandTarget> targets) {
-        open();
-        registry.register(changes, guilds, data, targets);
-    }
-
-    /// {@inheritDoc}
-    ///
-    /// @throws IllegalStateException if this session is closed
-    @Override
-    public boolean unregister(String root) {
-        open();
-        return registry.unregister(changes, null, root);
-    }
-
-    /// {@inheritDoc}
-    ///
-    /// @throws IllegalStateException if this session is closed
-    @Override
-    public boolean unregister(long guild, String root) {
-        open();
-        return registry.unregister(changes, guild, root);
-    }
+public sealed interface CommandSession extends CommandWriter, AutoCloseable permits CommandSessionImpl {
 
     /// Sends one update for every guild whose runtime commands changed through this session since the last flush and
     /// one for the global commands if they changed. Does nothing if nothing changed. The session stays open.
     ///
     /// @throws IllegalStateException if this session is closed or if [io.github.kaktushose.jdac.JDACommands] isn't
     ///                               started yet
-    public void flush() {
-        open();
-        registry.flush(changes);
-    }
+    void flush();
 
     /// Flushes the changes and closes this session. Closing a closed session does nothing.
     ///
     /// @throws IllegalStateException if [io.github.kaktushose.jdac.JDACommands] isn't started yet
     @Override
-    public void close() {
-        if (closed) {
-            return;
-        }
-        closed = true;
-        registry.flush(changes);
-    }
-
-    private void open() {
-        if (closed) {
-            throw new IllegalStateException("The session is closed");
-        }
-    }
+    void close();
 }

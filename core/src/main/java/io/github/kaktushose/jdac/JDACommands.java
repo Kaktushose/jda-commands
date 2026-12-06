@@ -63,10 +63,10 @@ public final class JDACommands {
         this.updater = new CommandUpdater(
                 jdaContext,
                 introspection.get(JDACProperty.GUILD_SCOPE_PROVIDER),
-                introspection.get(JDACProperty.COMMAND_REGISTRY),
+                introspection.get(JDACInternalProperties.COMMAND_REGISTRY_INTERNAL),
                 introspection.get(LOCALIZE_COMMANDS) ? introspection.get(LOCALIZATION_FUNCTION) : (_) -> Map.of()
         );
-        commands().updater(updater::update);
+        introspection.get(JDACInternalProperties.COMMAND_REGISTRY_INTERNAL).updater(updater::update);
 
         this.jdaEventListener = new JDAEventListener();
     }
@@ -116,7 +116,7 @@ public final class JDACommands {
             ClassFinder classFinder = introspection.get(JDACProperty.MERGED_CLASS_FINDER);
 
             introspection.get(JDACInternalProperties.INTERACTION_REGISTRY).index(classFinder.search(Interaction.class), introspection.get(JDACProperty.GLOBAL_COMMAND_CONFIG));
-            commands().index();
+            introspection.get(JDACInternalProperties.COMMAND_REGISTRY_INTERNAL).index();
             updater.updateAllCommands();
 
             introspection.get(JDACInternalProperties.JDA_CONTEXT).performTask(it -> it.addEventListener(jdaEventListener), false);

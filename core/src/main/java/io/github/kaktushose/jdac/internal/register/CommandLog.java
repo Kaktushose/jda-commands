@@ -1,4 +1,4 @@
-package io.github.kaktushose.jdac.definitions.interactions;
+package io.github.kaktushose.jdac.internal.register;
 
 import java.util.Collection;
 import java.util.HashSet;
@@ -56,8 +56,8 @@ final class CommandLog {
 
     /// Returns the recorded changes and clears them.
     ///
-    /// @return the recorded [CommandRegistry.Changes]
-    synchronized CommandRegistry.Changes drain() {
-        return new CommandRegistry.Changes(takeGlobal(), takeGuilds());
+    /// @return the recorded [CommandRegistryImpl.Changes]
+    synchronized CommandRegistryImpl.Changes drain() {
+        return new CommandRegistryImpl.Changes(takeGlobal(), takeGuilds());
     }
 }
