@@ -4,8 +4,8 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 
-/// Records which guilds had their runtime commands changed and whether global runtime commands changed. This class is
-/// thread safe.
+/// Records guild ids and whether the global commands are affected. Holds the changes of a session and the guilds whose
+/// update was postponed. This class is thread safe.
 final class CommandLog {
 
     private final Set<Long> guilds = new HashSet<>();

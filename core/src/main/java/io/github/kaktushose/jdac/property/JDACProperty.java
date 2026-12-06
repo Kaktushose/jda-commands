@@ -265,8 +265,8 @@ public interface JDACProperty<T> extends SpecificProperty<T> {
     JDACProperty<Definitions> DEFINITIONS =
             new JDACSingletonProperty<>("DEFINITIONS", Property.Source.PROVIDED, JDACScope.INITIALIZED, Definitions.class);
 
-    /// The [CommandRegistry] mapping the commands known to Discord to their definitions. Commands can be registered and
-    /// unregistered with it at runtime.
+    /// The [CommandRegistry] mapping the commands known to Discord to their definitions. Commands are registered and
+    /// unregistered at runtime through its sessions.
     @PropertyInformation(scope = JDACScope.INITIALIZED, source = Property.Source.PROVIDED)
     JDACProperty<CommandRegistry> COMMAND_REGISTRY =
             new JDACSingletonProperty<>("COMMAND_REGISTRY", Property.Source.PROVIDED, JDACScope.INITIALIZED, CommandRegistry.class);

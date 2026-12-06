@@ -20,11 +20,8 @@ import java.util.List;
 /// root name of a command type is either used by global commands or by guild commands, but never by both, and never by
 /// a command defined in code and a command registered at runtime.
 ///
-/// Registering and unregistering doesn't update the commands at Discord right away. The registry records the guilds
-/// whose commands changed and whether global commands changed. Afterwards
-/// [io.github.kaktushose.jdac.JDACommands#updateGuildCommands()] updates the changed guilds, or every guild if commands
-/// defined in code use [CommandScope#GUILD], and [io.github.kaktushose.jdac.JDACommands#updateGlobalCommands()] updates
-/// the global commands. A [CommandSession] records its own changes and sends them when it is flushed or closed:
+/// Runtime commands are registered and unregistered through a [CommandSession]. It records the guilds whose commands
+/// changed and whether global commands changed, and sends one update per changed guild when it is flushed or closed:
 ///
 /// ```java
 /// try (CommandSession session = jdaCommands.commands().session()) {
@@ -35,7 +32,7 @@ import java.util.List;
 ///
 /// This registry is thread safe.
 @UnstableApi
-public sealed interface CommandRegistry extends CommandWriter permits CommandRegistryImpl {
+public sealed interface CommandRegistry permits CommandRegistryImpl {
 
     /// Opens a [CommandSession] that records its own changes and sends them to Discord when it is flushed or closed.
     ///

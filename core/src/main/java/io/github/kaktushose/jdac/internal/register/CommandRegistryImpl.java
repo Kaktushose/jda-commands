@@ -44,8 +44,10 @@ import java.util.stream.Stream;
 
 import static io.github.kaktushose.jdac.message.placeholder.Entry.entry;
 
-/// The [CommandRegistry] holding the commands defined in code and the runtime commands. Records the guilds whose
-/// runtime commands changed and sends [Changes] through the updater set by [JDACommands][io.github.kaktushose.jdac.JDACommands].
+/// The [CommandRegistry] holding the commands defined in code and the runtime commands. [CommandSessionImpl]s write
+/// to it with their own [CommandLog] and send their [Changes] through the updater set by
+/// [JDACommands][io.github.kaktushose.jdac.JDACommands]. The registry's own [CommandLog] holds the guilds whose update
+/// was postponed because they weren't cached.
 public final class CommandRegistryImpl implements CommandRegistry {
 
     private static final Logger log = JDACLogger.getLogger(CommandRegistryImpl.class);
@@ -57,7 +59,7 @@ public final class CommandRegistryImpl implements CommandRegistry {
     private volatile List<CommandEntry> global = List.of();
     private volatile List<CommandEntry> scoped = List.of();
     private final Object lock = new Object();
-    private final CommandLog changes = new CommandLog();
+    private final CommandLog postponed = new CommandLog();
     private volatile @Nullable Consumer<Changes> updater;
 
     /// Constructs a new CommandRegistryImpl.
@@ -87,30 +89,25 @@ public final class CommandRegistryImpl implements CommandRegistry {
         return new CommandSessionImpl(this);
     }
 
-    /// Removes the changed guilds from the changes recorded by this registry and returns them.
+    /// Removes the guilds whose update was postponed and returns them.
     ///
-    /// @return the ids of the guilds whose runtime commands changed since the last update
-    public Set<Long> takeChangedGuilds() {
-        return changes.takeGuilds();
+    /// @return the ids of the guilds whose update was postponed
+    public Set<Long> takePostponedGuilds() {
+        return postponed.takeGuilds();
     }
 
-    /// Removes the given guilds from the changes recorded by this registry.
+    /// Removes the given guilds from the postponed guilds, because they were updated.
     ///
     /// @param guilds the ids of the updated guilds
     public void updated(Collection<Long> guilds) {
-        changes.remove(guilds);
+        postponed.remove(guilds);
     }
 
-    /// Records the given guilds as changed again, because their update couldn't be sent.
+    /// Records the given guilds as postponed, because their update couldn't be sent.
     ///
     /// @param guilds the ids of the guilds that weren't updated
-    public void notUpdated(Collection<Long> guilds) {
-        changes.add(guilds);
-    }
-
-    /// Removes the global commands from the changes recorded by this registry.
-    public void updatedGlobal() {
-        changes.takeGlobal();
+    public void postpone(Collection<Long> guilds) {
+        postponed.add(guilds);
     }
 
     void flush(CommandLog changeLog) {
@@ -130,16 +127,6 @@ public final class CommandRegistryImpl implements CommandRegistry {
                 .stream()
                 .map(CommandEntry::of)
                 .toList();
-    }
-
-    /// {@inheritDoc}
-    ///
-    /// @throws IllegalArgumentException {@inheritDoc}
-    /// @throws InvalidDeclarationException {@inheritDoc}
-    /// @throws ConfigurationException {@inheritDoc}
-    @Override
-    public void register(Set<Long> guilds, CommandSpec... specs) {
-        register(changes, guilds, specs);
     }
 
     void register(CommandLog changeLog, Set<Long> guilds, CommandSpec... specs) {
@@ -176,15 +163,6 @@ public final class CommandRegistryImpl implements CommandRegistry {
         }
     }
 
-    /// {@inheritDoc}
-    ///
-    /// @throws InvalidDeclarationException {@inheritDoc}
-    /// @throws ConfigurationException {@inheritDoc}
-    @Override
-    public void register(Set<Long> guilds, CommandData data, CommandTarget target) {
-        register(changes, guilds, data, target);
-    }
-
     void register(CommandLog changeLog, Set<Long> guilds, CommandData data, CommandTarget target) {
         synchronized (lock) {
             String description = "";
@@ -198,15 +176,6 @@ public final class CommandRegistryImpl implements CommandRegistry {
             CommandEntry entry = new CommandEntry(data.getName(), description, data.getType(), definition);
             add(changeLog, entry.root(), data.getType(), new Registration(List.of(entry), copy(data), null), guilds);
         }
-    }
-
-    /// {@inheritDoc}
-    ///
-    /// @throws InvalidDeclarationException {@inheritDoc}
-    /// @throws ConfigurationException {@inheritDoc}
-    @Override
-    public void register(Set<Long> guilds, SlashCommandData data, Map<String, CommandTarget> targets) {
-        register(changes, guilds, data, targets);
     }
 
     void register(CommandLog changeLog, Set<Long> guilds, SlashCommandData data, Map<String, CommandTarget> targets) {
@@ -316,16 +285,6 @@ public final class CommandRegistryImpl implements CommandRegistry {
     private static ConfigurationException limitReached(String root, Command.Type type, String scope, int limit) {
         return new ConfigurationException("command-limit",
                 entry("name", root), entry("type", type), entry("scope", scope), entry("limit", limit));
-    }
-
-    @Override
-    public boolean unregister(String root) {
-        return unregister(changes, null, root);
-    }
-
-    @Override
-    public boolean unregister(long guild, String root) {
-        return unregister(changes, guild, root);
     }
 
     boolean unregister(CommandLog changeLog, @Nullable Long guild, String root) {

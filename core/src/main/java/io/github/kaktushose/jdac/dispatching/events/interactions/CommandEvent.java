@@ -36,7 +36,7 @@ public final class CommandEvent extends ModalReplyableEvent<GenericCommandIntera
 
     /// Gets the value of a command option, adapted to the given type with the registered type adapters. This works for
     /// every slash command and is meant for commands registered at runtime with
-    /// [JDA CommandData][io.github.kaktushose.jdac.definitions.interactions.CommandRegistry#register(java.util.Set, net.dv8tion.jda.api.interactions.commands.build.CommandData, io.github.kaktushose.jdac.definitions.interactions.command.CommandTarget)],
+    /// [JDA CommandData][io.github.kaktushose.jdac.definitions.interactions.CommandSession#register(java.util.Set, net.dv8tion.jda.api.interactions.commands.build.CommandData, io.github.kaktushose.jdac.definitions.interactions.command.CommandTarget)],
     /// whose options aren't method parameters.
     ///
     /// If the value can't be adapted, the same error message as for a method parameter is sent and the execution of

@@ -80,7 +80,6 @@ public final class CommandUpdater {
     public void updateGlobalCommands() {
         synchronized (lock) {
             log.debug("Updating global commands...");
-            commandRegistry.updatedGlobal();
             var commands = commandData(commandRegistry.global(), localizationFunction);
             commands.addAll(commandRegistry.runtimeGlobal(localizationFunction));
             jdaContext.performTask(jda -> jda.updateCommands().addCommands(commands).queue(), false);
@@ -99,7 +98,7 @@ public final class CommandUpdater {
             log.debug("Updating guild commands...");
             Set<Long> ids = null;
             if (guilds == null) {
-                commandRegistry.takeChangedGuilds();
+                commandRegistry.takePostponedGuilds();
             } else {
                 ids = guilds.stream().map(Guild::getIdLong).collect(Collectors.toSet());
                 commandRegistry.updated(ids);
@@ -121,13 +120,13 @@ public final class CommandUpdater {
         }
     }
 
-    /// Sends the guild commands of every guild whose runtime commands changed to Discord. If commands defined in code
-    /// use [io.github.kaktushose.jdac.annotations.interactions.CommandScope#GUILD], every cached guild is updated, as
-    /// the [GuildScopeProvider] may assign them to other guilds than before.
-    public void updateChangedGuildCommands() {
+    /// Sends the guild commands of every guild whose update was postponed because it wasn't cached to Discord. If
+    /// commands defined in code use [io.github.kaktushose.jdac.annotations.interactions.CommandScope#GUILD], every
+    /// cached guild is updated, as the [GuildScopeProvider] may assign them to other guilds than before.
+    public void updatePostponedGuildCommands() {
         synchronized (lock) {
             if (commandRegistry.scoped().isEmpty()) {
-                updateGuildCommandsById(commandRegistry.takeChangedGuilds());
+                updateGuildCommandsById(commandRegistry.takePostponedGuilds());
             } else {
                 updateGuildCommands(null);
             }
@@ -146,7 +145,7 @@ public final class CommandUpdater {
     }
 
     /// Sends the guild commands of the guilds with the given ids to Discord. Ids of guilds that aren't in the guild
-    /// cache are recorded as changed in the [CommandRegistryImpl] again, the next [#updateChangedGuildCommands()] retries
+    /// cache are recorded as postponed in the [CommandRegistryImpl], the next [#updatePostponedGuildCommands()] retries
     /// them.
     ///
     /// @param ids the ids of the guilds to update
@@ -165,7 +164,7 @@ public final class CommandUpdater {
         if (!guilds.isEmpty()) {
             updateGuildCommands(guilds);
         }
-        commandRegistry.notUpdated(uncached);
+        commandRegistry.postpone(uncached);
     }
 
     private Map<Long, Set<CommandData>> getGuildMapping(@Nullable Set<Long> ids) {

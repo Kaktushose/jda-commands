@@ -148,7 +148,7 @@ public final class JDACommands {
     }
 
     /// Gets the [CommandRegistry] mapping the commands known to Discord to their definitions. Commands are registered
-    /// and unregistered at runtime with it.
+    /// and unregistered at runtime through its sessions.
     ///
     /// @return the [CommandRegistry]
     @UnstableApi
@@ -162,15 +162,16 @@ public final class JDACommands {
         updater.updateGlobalCommands();
     }
 
-    /// Updates the guild commands of every guild whose runtime commands changed since its last update. If commands
-    /// defined in code use [CommandScope#GUILD], every guild is updated, as the
-    /// [io.github.kaktushose.jdac.scope.GuildScopeProvider] may assign them to other guilds than before.
+    /// Updates the guild commands of every guild whose update was postponed because it wasn't cached when a
+    /// [io.github.kaktushose.jdac.definitions.interactions.CommandSession] was flushed. If commands defined in code use
+    /// [CommandScope#GUILD], every guild is updated, as the [io.github.kaktushose.jdac.scope.GuildScopeProvider] may
+    /// assign them to other guilds than before.
     public void updateGuildCommands() {
-        updater.updateChangedGuildCommands();
+        updater.updatePostponedGuildCommands();
     }
 
     /// Updates the guild commands of the given [Guild]s, the ones defined in code with [CommandScope#GUILD] and the ones
-    /// registered at runtime. The given guilds count as updated, their recorded runtime changes are cleared.
+    /// registered at runtime. The given guilds count as updated, they are no longer postponed.
     ///
     /// @param guilds a [Collection] of guilds to update.
     public void updateGuildCommands(Collection<Guild> guilds) {

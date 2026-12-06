@@ -12,7 +12,6 @@ import io.github.kaktushose.jdac.annotations.interactions.Interaction;
 import io.github.kaktushose.jdac.annotations.interactions.Param;
 import io.github.kaktushose.jdac.definitions.interactions.CommandRegistry;
 import io.github.kaktushose.jdac.definitions.interactions.CommandSession;
-import io.github.kaktushose.jdac.definitions.interactions.CommandWriter;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandSpec;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandTarget;
@@ -69,12 +68,14 @@ import static org.mockito.Mockito.when;
 class RuntimeCommandTest {
 
     private static TestScenario scenario;
-    private static CommandRegistry commands;
+    private static CommandRegistry registry;
+    private static CommandSession commands;
 
     @BeforeAll
     static void init() {
         scenario = TestScenario.create(TestController.class);
-        commands = scenario.jdaCommands().commands();
+        registry = scenario.jdaCommands().commands();
+        commands = registry.session();
     }
 
     @AfterEach
@@ -144,15 +145,15 @@ class RuntimeCommandTest {
         assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), spec("install a b c", "onOk")));
         assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), new CommandSpec("install", "", TestController.class, "onOk")));
         assertThrows(ConfigurationException.class, () -> commands.register(Set.of(), spec("install a", "onOk"), spec("install a", "onName")));
-        assertFalse(commands.isTaken(null, "install"));
-        assertFalse(commands.isTaken(null, "docs"));
+        assertFalse(registry.isTaken(null, "install"));
+        assertFalse(registry.isTaken(null, "docs"));
     }
 
     @Test
     void leafWithSubcommandTest() {
         assertThrows(ConfigurationException.class, () -> commands.register(Set.of(), spec("install", "onOk"), spec("install a", "onName")));
         assertThrows(ConfigurationException.class, () -> commands.register(Set.of(), spec("install a", "onName"), spec("install", "onOk")));
-        assertFalse(commands.isTaken(null, "install"));
+        assertFalse(registry.isTaken(null, "install"));
     }
 
     @Test
@@ -180,7 +181,7 @@ class RuntimeCommandTest {
         assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), spec("install", "onQuote")));
         assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), Commands.user("Quote"), target("onQuote")));
         assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), Commands.slash("raw", "Raw"), target("onEcho")));
-        assertFalse(commands.isTaken(null, "install"));
+        assertFalse(registry.isTaken(null, "install"));
     }
 
     @Test
@@ -268,7 +269,7 @@ class RuntimeCommandTest {
         assertEquals("ok", scenario.slash("quote").invoke().content());
         assertEquals("> Hello", scenario.context("quote", message).invoke().content());
         assertTrue(commands.unregister("quote"));
-        assertFalse(commands.isTaken(null, "quote"));
+        assertFalse(registry.isTaken(null, "quote"));
     }
 
     @Test
@@ -341,11 +342,11 @@ class RuntimeCommandTest {
     void registryTest() {
         commands.register(Set.of(10L, 11L), spec("install", "onOk"));
 
-        assertTrue(commands.isTaken(10L, "install"));
-        assertFalse(commands.isTaken(12L, "install"));
-        assertFalse(commands.isTaken(null, "install"));
-        assertTrue(commands.isTaken(null, "group"));
-        assertEquals(List.of("onOk"), commands.entries().stream()
+        assertTrue(registry.isTaken(10L, "install"));
+        assertFalse(registry.isTaken(12L, "install"));
+        assertFalse(registry.isTaken(null, "install"));
+        assertTrue(registry.isTaken(null, "group"));
+        assertEquals(List.of("onOk"), registry.entries().stream()
                 .filter(entry -> entry.name().equals("install"))
                 .map(entry -> entry.definition().methodDescription().name())
                 .toList());
@@ -408,20 +409,9 @@ class RuntimeCommandTest {
     }
 
     @Test
-    void changedGuildsUpdateTest() {
-        Bot bot = bot();
-        bot.jdac().commands().register(Set.of(10L, 11L), spec("install", "onOk"));
-
-        bot.jdac().updateGuildCommands();
-
-        assertEquals(List.of("install"), names(bot.sentTen()));
-        assertEquals(List.of("install"), names(bot.sentEleven()));
-    }
-
-    @Test
     void sessionUpdatesEachChangedGuildOnceTest() {
         Bot bot = bot();
-        bot.jdac().commands().register(Set.of(10L), spec("tag", "onOk"));
+        bot.setup().register(Set.of(10L), spec("tag", "onOk"));
 
         try (CommandSession session = bot.jdac().commands().session()) {
             session.register(Set.of(10L, 11L), spec("install", "onOk"));
@@ -466,7 +456,7 @@ class RuntimeCommandTest {
     void failedRegisterIsNotRecordedTest() {
         Bot bot = bot();
 
-        bot.jdac().commands().register(Set.of(10L), spec("install", "onOk"));
+        bot.setup().register(Set.of(10L), spec("install", "onOk"));
 
         try (CommandSession session = bot.jdac().commands().session()) {
             assertThrows(InvalidDeclarationException.class, () -> session.register(Set.of(11L), spec("docs", "missing")));
@@ -509,22 +499,6 @@ class RuntimeCommandTest {
     }
 
     @Test
-    void commandWritersRecordTheirOwnChangesTest() {
-        Bot bot = bot();
-
-        try (CommandSession session = bot.jdac().commands().session()) {
-            registerInstall(session, 10L);
-        }
-        registerInstall(bot.jdac().commands(), 11L);
-        bot.jdac().updateGuildCommands();
-
-        verify(bot.ten(), times(1)).updateCommands();
-        verify(bot.eleven(), times(1)).updateCommands();
-        assertEquals(List.of("install"), names(bot.sentTen()));
-        assertEquals(List.of("install"), names(bot.sentEleven()));
-    }
-
-    @Test
     void sessionChangesAreNotSentAgainTest() {
         Bot bot = bot();
         try (CommandSession session = bot.jdac().commands().session()) {
@@ -537,29 +511,35 @@ class RuntimeCommandTest {
     }
 
     @Test
-    void registryChangesAreSentOnceTest() {
-        Bot bot = bot();
-        bot.jdac().commands().register(Set.of(10L), spec("install", "onOk"));
-
-        bot.jdac().updateGuildCommands();
-        bot.jdac().updateGuildCommands();
-
-        verify(bot.ten(), times(1)).updateCommands();
-        verify(bot.eleven(), never()).updateCommands();
-    }
-
-    @Test
     void uncachedGuildIsUpdatedLaterTest() {
         Bot bot = bot();
-        bot.jdac().commands().register(Set.of(12L), spec("install", "onOk"));
-        bot.jdac().updateGuildCommands();
+        try (CommandSession session = bot.jdac().commands().session()) {
+            session.register(Set.of(12L), spec("install", "onOk"));
+        }
 
         List<CommandData> sent = new ArrayList<>();
         Guild twelve = guild(12L, sent);
         when(bot.cache().getElementById(12L)).thenReturn(twelve);
         bot.jdac().updateGuildCommands();
+        bot.jdac().updateGuildCommands();
 
         assertEquals(List.of("install"), names(sent));
+        verify(twelve, times(1)).updateCommands();
+    }
+
+    @Test
+    void explicitUpdateClearsPostponedGuildTest() {
+        Bot bot = bot();
+        try (CommandSession session = bot.jdac().commands().session()) {
+            session.register(Set.of(12L), spec("install", "onOk"));
+        }
+
+        Guild twelve = guild(12L, new ArrayList<>());
+        when(bot.cache().getElementById(12L)).thenReturn(twelve);
+        bot.jdac().updateGuildCommands(List.of(twelve));
+        bot.jdac().updateGuildCommands();
+
+        verify(twelve, times(1)).updateCommands();
     }
 
     @Test
@@ -572,7 +552,7 @@ class RuntimeCommandTest {
         assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), spec("a".repeat(33), "onOk")));
         assertThrows(InvalidDeclarationException.class, () -> commands.register(Set.of(), spec("docs " + "a".repeat(33), "onOk")));
         commands.register(Set.of(), spec("install-now_2", "onOk"));
-        assertTrue(commands.isTaken(null, "install-now_2"));
+        assertTrue(registry.isTaken(null, "install-now_2"));
         commands.unregister("install-now_2");
     }
 
@@ -580,12 +560,12 @@ class RuntimeCommandTest {
     void commandLimitTest() {
         Bot bot = bot();
         for (int i = 0; i < Commands.MAX_MESSAGE_COMMANDS; i++) {
-            bot.jdac().commands().register(Set.of(10L), Commands.message("Quote " + i), target("onQuote"));
+            bot.setup().register(Set.of(10L), Commands.message("Quote " + i), target("onQuote"));
         }
 
         assertThrows(ConfigurationException.class,
-                () -> bot.jdac().commands().register(Set.of(10L), Commands.message("Quote"), target("onQuote")));
-        bot.jdac().commands().register(Set.of(11L), Commands.message("Quote"), target("onQuote"));
+                () -> bot.setup().register(Set.of(10L), Commands.message("Quote"), target("onQuote")));
+        bot.setup().register(Set.of(11L), Commands.message("Quote"), target("onQuote"));
     }
 
     @Test
@@ -595,7 +575,7 @@ class RuntimeCommandTest {
         when(failing.addCommands(anyCollection())).thenThrow(new IllegalArgumentException("too many commands"));
         when(bot.ten().updateCommands()).thenReturn(failing);
 
-        bot.jdac().commands().register(Set.of(10L, 11L), spec("install", "onOk"));
+        bot.setup().register(Set.of(10L, 11L), spec("install", "onOk"));
 
         bot.jdac().updateGuildCommands(List.of(bot.ten(), bot.eleven()));
 
@@ -606,11 +586,11 @@ class RuntimeCommandTest {
     void globalCommandLimitTest() {
         Bot bot = bot();
         for (int i = 1; i < Commands.MAX_MESSAGE_COMMANDS; i++) {
-            bot.jdac().commands().register(Set.of(), Commands.message("Quote " + i), target("onQuote"));
+            bot.setup().register(Set.of(), Commands.message("Quote " + i), target("onQuote"));
         }
 
         assertThrows(ConfigurationException.class,
-                () -> bot.jdac().commands().register(Set.of(), Commands.message("Quote"), target("onQuote")));
+                () -> bot.setup().register(Set.of(), Commands.message("Quote"), target("onQuote")));
     }
 
     @Test
@@ -637,10 +617,6 @@ class RuntimeCommandTest {
         verify(bot.eleven(), times(1)).updateCommands();
     }
 
-    private static void registerInstall(CommandWriter writer, long guild) {
-        writer.register(Set.of(guild), spec("install", "onOk"));
-    }
-
     private static Bot bot() {
         return bot(_ -> {});
     }
@@ -660,14 +636,14 @@ class RuntimeCommandTest {
         when(cache.getElementById(10L)).thenReturn(ten);
         when(cache.getElementById(11L)).thenReturn(eleven);
         when(jda.getGuildCache()).thenReturn(cache);
-        return new Bot(jda, own, cache, ten, eleven, sentTen, sentEleven);
+        return new Bot(jda, own, own.commands().session(), cache, ten, eleven, sentTen, sentEleven);
     }
 
     private static List<String> names(List<CommandData> commands) {
         return commands.stream().map(CommandData::getName).toList();
     }
 
-    private record Bot(JDA jda, JDACommands jdac, SnowflakeCacheView<Guild> cache, Guild ten, Guild eleven,
+    private record Bot(JDA jda, JDACommands jdac, CommandSession setup, SnowflakeCacheView<Guild> cache, Guild ten, Guild eleven,
                        List<CommandData> sentTen, List<CommandData> sentEleven) { }
 
     private static void assertUnknown(MessageEventReply reply) {
