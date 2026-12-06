@@ -8,7 +8,6 @@ import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
 
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 
 /// The [CommandSession] writing to the [CommandRegistryImpl] with its own [CommandLog].
 public final class CommandSessionImpl implements CommandSession {
@@ -52,9 +51,9 @@ public final class CommandSessionImpl implements CommandSession {
     }
 
     @Override
-    public CompletableFuture<Void> flush() {
+    public void flush() {
         open();
-        return registry.flush(changes);
+        CommandUpdater.complete(registry.flush(changes));
     }
 
     @Override
@@ -63,7 +62,7 @@ public final class CommandSessionImpl implements CommandSession {
             return;
         }
         closed = true;
-        registry.flush(changes);
+        CommandUpdater.complete(registry.flush(changes));
     }
 
     private void open() {

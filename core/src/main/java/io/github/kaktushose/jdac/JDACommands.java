@@ -36,7 +36,6 @@ import net.dv8tion.jda.api.sharding.ShardManager;
 import org.slf4j.Logger;
 
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 
 import static io.github.kaktushose.jdac.property.JDACProperty.LOCALIZATION_FUNCTION;
 import static io.github.kaktushose.jdac.property.JDACProperty.LOCALIZE_COMMANDS;
@@ -68,7 +67,7 @@ public final class JDACommands {
                 introspection.get(LOCALIZE_COMMANDS) ? introspection.get(LOCALIZATION_FUNCTION) : (_) -> Map.of(),
                 introspection
         );
-        introspection.get(JDACInternalProperties.COMMAND_REGISTRY_INTERNAL).updater(updater::update);
+        introspection.get(JDACInternalProperties.COMMAND_REGISTRY_INTERNAL).updater(updater);
 
         this.jdaEventListener = new JDAEventListener();
     }
@@ -150,7 +149,8 @@ public final class JDACommands {
     /// If [JDACBuilder#shutdownJDA(boolean)] is set to `true``, the underlying [JDA] or [ShardManager] instance will
     /// be shutdown too.
     ///
-    /// Command updates requested afterwards fail with an [IllegalStateException].
+    /// Command updates requested afterwards fail: inside a runtime they throw an [IllegalStateException], elsewhere a
+    /// warning is logged.
     public void shutdown() {
         introspection.publish(new FrameworkShutdownEvent());
 
@@ -177,11 +177,11 @@ public final class JDACommands {
     /// runtime.
     ///
     /// The update is built and sent on a separate thread, one after another in the order the updates were requested.
-    ///
-    /// @return a [CompletableFuture] completing once Discord answered, or exceptionally if the update couldn't be
-    ///         built, Discord refused it or this instance is shut down
-    public CompletableFuture<Void> updateGlobalCommands() {
-        return updater.updateGlobalCommands();
+    /// Inside a runtime, for example in an interaction controller method, this method waits until Discord answered and
+    /// throws the failure of the update, thus defer the reply first. Elsewhere it returns at once and failures are
+    /// logged.
+    public void updateGlobalCommands() {
+        CommandUpdater.complete(updater.updateGlobalCommands());
     }
 
     /// Updates the guild commands of every guild whose update was postponed because it wasn't cached when a
@@ -190,23 +190,24 @@ public final class JDACommands {
     /// [io.github.kaktushose.jdac.scope.GuildScopeProvider] may assign them to other guilds than before.
     ///
     /// The update is built and sent on a separate thread, one after another in the order the updates were requested.
-    ///
-    /// @return a [CompletableFuture] completing once Discord answered, or exceptionally if the update couldn't be
-    ///         built, Discord refused it or this instance is shut down
-    public CompletableFuture<Void> updateGuildCommands() {
-        return updater.updatePostponedGuildCommands();
+    /// Inside a runtime, for example in an interaction controller method, this method waits until Discord answered and
+    /// throws the failure of the update, thus defer the reply first. Elsewhere it returns at once and failures are
+    /// logged.
+    public void updateGuildCommands() {
+        CommandUpdater.complete(updater.updatePostponedGuildCommands());
     }
 
     /// Updates the guild commands of the given [Guild]s, the ones defined in code with [CommandScope#GUILD] and the ones
     /// registered at runtime. The given guilds count as updated, they are no longer postponed.
     ///
     /// The update is built and sent on a separate thread, one after another in the order the updates were requested.
+    /// Inside a runtime, for example in an interaction controller method, this method waits until Discord answered and
+    /// throws the failure of the update, thus defer the reply first. Elsewhere it returns at once and failures are
+    /// logged.
     ///
     /// @param guilds a [Collection] of guilds to update.
-    /// @return a [CompletableFuture] completing once Discord answered for every guild, or exceptionally if the update
-    ///         couldn't be built, Discord refused it for a guild or this instance is shut down
-    public CompletableFuture<Void> updateGuildCommands(Collection<Guild> guilds) {
-        return updater.updateGuildCommands(Objects.requireNonNull(guilds));
+    public void updateGuildCommands(Collection<Guild> guilds) {
+        CommandUpdater.complete(updater.updateGuildCommands(Objects.requireNonNull(guilds)));
     }
 
     /// Gets a [`Button`][io.github.kaktushose.jdac.annotations.interactions.Button] based on the method name

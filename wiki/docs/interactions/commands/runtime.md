@@ -197,21 +197,32 @@ sent.
 
 ### Waiting for Updates
 JDA-Commands builds and sends command updates on a separate thread, one after another in the order you requested them.
-Closing a session doesn't wait for the updates, failed updates are logged. If you want to know when Discord accepted
-them, use the <java.util.concurrent.CompletableFuture> that <CommandSession#flush()> returns:
+Whether your call waits for them depends on where you make it:
+
+- Inside an interaction, for example in a command method, <CommandSession#flush()> and closing the session wait until
+  Discord answered. If an update fails, the exception is thrown and handled like every other error of your method.
+  Discord rate limits command updates, so waiting can take longer than the three seconds an interaction has to be
+  acknowledged. Defer the reply before you update commands.
+- Everywhere else, for example in a scheduled task, they return at once. Failed updates are logged.
+
+In this example, the <CommandRegistry> is [injected](../../di.md) as `commands`:
 
 ```java
-try (CommandSession session = jdaCommands.commands().session()) {
-    session.register(Set.of(guild.getIdLong()), new CommandSpec(tag.name(), tag.description(), target));
-    session.flush().thenRun(() -> channel.sendMessage("The command is ready").queue());
+@Command("tag create")
+public void onCreate(CommandEvent event, String name, String content) {
+    event.deferReply();
+    tags.save(event.getGuild(), name, content);
+    try (CommandSession session = commands.session()) {
+        session.register(Set.of(event.getGuild().getIdLong()), new CommandSpec(name, "Shows the tag", target));
+    }
+    event.reply("The command is ready");
 }
 ```
 
-The future fails if an update couldn't be built or Discord refused it. Guilds that aren't cached yet don't fail it, the
-next <JDACommands#updateGuildCommands()> updates them.
+Guilds that aren't cached yet aren't updated right away, the next <JDACommands#updateGuildCommands()> updates them.
 
 ### Update Methods
-You can also update commands yourself. These methods return a <java.util.concurrent.CompletableFuture> as well:
+You can also update commands yourself. These methods wait for Discord under the same rule as a session:
 
 - <JDACommands#updateGuildCommands()> updates every guild that wasn't cached yet when a session sent its changes. If you
   have commands defined in code with <CommandScope#GUILD>, it updates every cached guild instead, because the

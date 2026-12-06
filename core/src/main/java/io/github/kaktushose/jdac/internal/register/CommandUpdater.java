@@ -5,6 +5,8 @@ import io.github.kaktushose.jdac.definitions.interactions.command.ContextCommand
 import io.github.kaktushose.jdac.definitions.interactions.command.ContextSignature;
 import io.github.kaktushose.jdac.internal.JDAContext;
 import io.github.kaktushose.jdac.internal.logging.JDACLogger;
+import io.github.kaktushose.jdac.property.JDACIntrospection;
+import io.github.kaktushose.jdac.property.JDACScope;
 import io.github.kaktushose.jdac.property.internal.JDACIntrospectionImpl;
 import io.github.kaktushose.jdac.scope.GuildScopeProvider;
 import net.dv8tion.jda.api.entities.Guild;
@@ -18,6 +20,7 @@ import org.slf4j.Logger;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -133,6 +136,39 @@ public final class CommandUpdater {
         LocalizationFunction none = _ -> Map.of();
         commandData(commandRegistry.global(), none);
         commandData(commandRegistry.scoped(), none);
+    }
+
+    /// Waits until every update requested before was built and handed to JDA.
+    public void awaitUpdates() {
+        run(() -> CompletableFuture.completedFuture(null)).join();
+    }
+
+    /// Waits for the given update if it was requested inside a runtime (scope [JDACScope#RUNTIME] or later), for example
+    /// in an interaction controller method, and throws its failure. Outside a runtime the update stays in the background
+    /// and its failures are only logged.
+    ///
+    /// @param update the update to complete
+    public static void complete(CompletableFuture<Void> update) {
+        if (!insideRuntime()) {
+            return;
+        }
+        try {
+            update.join();
+        } catch (CompletionException e) {
+            switch (e.getCause()) {
+                case RuntimeException cause -> {
+                    cause.addSuppressed(e);
+                    throw cause;
+                }
+                case Error cause -> throw cause;
+                case null, default -> throw e;
+            }
+        }
+    }
+
+    private static boolean insideRuntime() {
+        return JDACIntrospection.accessible()
+                && JDACIntrospection.accessScoped().scope().priority() >= JDACScope.RUNTIME.priority();
     }
 
     /// Stops accepting updates. Updates already submitted still run.
