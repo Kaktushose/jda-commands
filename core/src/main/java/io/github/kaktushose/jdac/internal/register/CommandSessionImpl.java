@@ -14,7 +14,7 @@ public final class CommandSessionImpl implements CommandSession {
 
     private final CommandRegistryImpl registry;
     private final CommandLog changes = new CommandLog();
-    private volatile boolean closed;
+    private boolean closed;
 
     CommandSessionImpl(CommandRegistryImpl registry) {
         this.registry = registry;

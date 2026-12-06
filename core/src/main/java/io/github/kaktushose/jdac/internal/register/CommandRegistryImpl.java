@@ -36,6 +36,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -58,7 +59,7 @@ public final class CommandRegistryImpl implements CommandRegistry {
     private final Map<Key, Registration> runtime = new ConcurrentHashMap<>();
     private volatile List<CommandEntry> global = List.of();
     private volatile List<CommandEntry> scoped = List.of();
-    private final Object lock = new Object();
+    private final ReentrantLock lock = new ReentrantLock();
     private final CommandLog postponed = new CommandLog();
     private volatile @Nullable Consumer<Changes> updater;
 
@@ -71,9 +72,12 @@ public final class CommandRegistryImpl implements CommandRegistry {
 
     /// Adds every [CommandDefinition] of the [InteractionRegistry] that has a signature.
     public void index() {
-        synchronized (lock) {
+        lock.lock();
+        try {
             global = annotated(CommandScope.GLOBAL);
             scoped = annotated(CommandScope.GUILD);
+        } finally {
+            lock.unlock();
         }
     }
 
@@ -93,21 +97,36 @@ public final class CommandRegistryImpl implements CommandRegistry {
     ///
     /// @return the ids of the guilds whose update was postponed
     public Set<Long> takePostponedGuilds() {
-        return postponed.takeGuilds();
+        lock.lock();
+        try {
+            return postponed.takeGuilds();
+        } finally {
+            lock.unlock();
+        }
     }
 
     /// Removes the given guilds from the postponed guilds, because they were updated.
     ///
     /// @param guilds the ids of the updated guilds
     public void updated(Collection<Long> guilds) {
-        postponed.remove(guilds);
+        lock.lock();
+        try {
+            postponed.remove(guilds);
+        } finally {
+            lock.unlock();
+        }
     }
 
     /// Records the given guilds as postponed, because their update couldn't be sent.
     ///
     /// @param guilds the ids of the guilds that weren't updated
     public void postpone(Collection<Long> guilds) {
-        postponed.add(guilds);
+        lock.lock();
+        try {
+            postponed.add(guilds);
+        } finally {
+            lock.unlock();
+        }
     }
 
     void flush(CommandLog changeLog) {
@@ -115,7 +134,13 @@ public final class CommandRegistryImpl implements CommandRegistry {
         if (current == null) {
             throw new IllegalStateException("Commands can't be updated before JDACommands is started");
         }
-        Changes drained = changeLog.drain();
+        Changes drained;
+        lock.lock();
+        try {
+            drained = changeLog.drain();
+        } finally {
+            lock.unlock();
+        }
         if (!drained.isEmpty()) {
             current.accept(drained);
         }
@@ -130,7 +155,8 @@ public final class CommandRegistryImpl implements CommandRegistry {
     }
 
     void register(CommandLog changeLog, Set<Long> guilds, CommandSpec... specs) {
-        synchronized (lock) {
+        lock.lock();
+        try {
             if (specs.length == 0) {
                 throw new IllegalArgumentException("At least one CommandSpec is required");
             }
@@ -160,11 +186,14 @@ public final class CommandRegistryImpl implements CommandRegistry {
                 throw new InvalidDeclarationException("command-spec-root", entry("name", root));
             }
             add(changeLog, root, Command.Type.SLASH, new Registration(List.copyOf(entries), null, description), guilds);
+        } finally {
+            lock.unlock();
         }
     }
 
     void register(CommandLog changeLog, Set<Long> guilds, CommandData data, CommandTarget target) {
-        synchronized (lock) {
+        lock.lock();
+        try {
             String description = "";
             if (data instanceof SlashCommandData slash) {
                 if (!slash.getSubcommands().isEmpty() || !slash.getSubcommandGroups().isEmpty()) {
@@ -175,11 +204,14 @@ public final class CommandRegistryImpl implements CommandRegistry {
             CommandDefinition definition = dataTarget(target, data.getType());
             CommandEntry entry = new CommandEntry(data.getName(), description, data.getType(), definition);
             add(changeLog, entry.root(), data.getType(), new Registration(List.of(entry), copy(data), null), guilds);
+        } finally {
+            lock.unlock();
         }
     }
 
     void register(CommandLog changeLog, Set<Long> guilds, SlashCommandData data, Map<String, CommandTarget> targets) {
-        synchronized (lock) {
+        lock.lock();
+        try {
             Map<String, String> leaves = leaves(data);
             if (!leaves.keySet().equals(targets.keySet())) {
                 throw new InvalidDeclarationException("command-targets", entry("name", data.getName()),
@@ -189,6 +221,8 @@ public final class CommandRegistryImpl implements CommandRegistry {
             leaves.forEach((name, description) -> entries.add(
                     new CommandEntry(name, description, Command.Type.SLASH, dataTarget(targets.get(name), Command.Type.SLASH))));
             add(changeLog, data.getName(), Command.Type.SLASH, new Registration(List.copyOf(entries), copy(data), null), guilds);
+        } finally {
+            lock.unlock();
         }
     }
 
@@ -288,7 +322,8 @@ public final class CommandRegistryImpl implements CommandRegistry {
     }
 
     boolean unregister(CommandLog changeLog, @Nullable Long guild, String root) {
-        synchronized (lock) {
+        lock.lock();
+        try {
             boolean removed = false;
             for (Command.Type type : TYPES) {
                 removed |= runtime.remove(new Key(guild, root, type)) != null;
@@ -297,6 +332,8 @@ public final class CommandRegistryImpl implements CommandRegistry {
                 changeLog.record(guild == null ? Set.of() : Set.of(guild));
             }
             return removed;
+        } finally {
+            lock.unlock();
         }
     }
 

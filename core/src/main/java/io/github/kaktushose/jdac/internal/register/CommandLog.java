@@ -5,7 +5,8 @@ import java.util.HashSet;
 import java.util.Set;
 
 /// Records guild ids and whether the global commands are affected. Holds the changes of a session and the guilds whose
-/// update was postponed. This class is thread safe.
+/// update was postponed. This class isn't thread safe, the [CommandRegistryImpl] only accesses it while holding its
+/// lock.
 final class CommandLog {
 
     private final Set<Long> guilds = new HashSet<>();
@@ -14,7 +15,7 @@ final class CommandLog {
     /// Records a change for the given guilds or for the global commands if no guilds are given.
     ///
     /// @param guilds the ids of the changed guilds or an empty [Set] for the global commands
-    synchronized void record(Set<Long> guilds) {
+    void record(Set<Long> guilds) {
         if (guilds.isEmpty()) {
             global = true;
         } else {
@@ -25,14 +26,14 @@ final class CommandLog {
     /// Records a change for the given guilds.
     ///
     /// @param guilds the ids of the changed guilds
-    synchronized void add(Collection<Long> guilds) {
+    void add(Collection<Long> guilds) {
         this.guilds.addAll(guilds);
     }
 
     /// Returns the recorded guilds and clears them.
     ///
     /// @return the ids of the changed guilds
-    synchronized Set<Long> takeGuilds() {
+    Set<Long> takeGuilds() {
         Set<Long> taken = Set.copyOf(guilds);
         guilds.clear();
         return taken;
@@ -41,7 +42,7 @@ final class CommandLog {
     /// Returns whether the global commands changed and clears it.
     ///
     /// @return `true` if the global commands changed
-    synchronized boolean takeGlobal() {
+    boolean takeGlobal() {
         boolean taken = global;
         global = false;
         return taken;
@@ -50,14 +51,14 @@ final class CommandLog {
     /// Removes the given guilds from the recorded changes.
     ///
     /// @param guilds the ids of the guilds to remove
-    synchronized void remove(Collection<Long> guilds) {
+    void remove(Collection<Long> guilds) {
         this.guilds.removeAll(guilds);
     }
 
     /// Returns the recorded changes and clears them.
     ///
     /// @return the recorded [CommandRegistryImpl.Changes]
-    synchronized CommandRegistryImpl.Changes drain() {
+    CommandRegistryImpl.Changes drain() {
         return new CommandRegistryImpl.Changes(takeGlobal(), takeGuilds());
     }
 }
