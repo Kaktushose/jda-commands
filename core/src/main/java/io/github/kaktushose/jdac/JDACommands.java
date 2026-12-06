@@ -36,6 +36,7 @@ import net.dv8tion.jda.api.sharding.ShardManager;
 import org.slf4j.Logger;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 
 import static io.github.kaktushose.jdac.property.JDACProperty.LOCALIZATION_FUNCTION;
 import static io.github.kaktushose.jdac.property.JDACProperty.LOCALIZE_COMMANDS;
@@ -64,7 +65,8 @@ public final class JDACommands {
                 jdaContext,
                 introspection.get(JDACProperty.GUILD_SCOPE_PROVIDER),
                 introspection.get(JDACInternalProperties.COMMAND_REGISTRY_INTERNAL),
-                introspection.get(LOCALIZE_COMMANDS) ? introspection.get(LOCALIZATION_FUNCTION) : (_) -> Map.of()
+                introspection.get(LOCALIZE_COMMANDS) ? introspection.get(LOCALIZATION_FUNCTION) : (_) -> Map.of(),
+                introspection
         );
         introspection.get(JDACInternalProperties.COMMAND_REGISTRY_INTERNAL).updater(updater::update);
 
@@ -117,16 +119,22 @@ public final class JDACommands {
 
             introspection.get(JDACInternalProperties.INTERACTION_REGISTRY).index(classFinder.search(Interaction.class), introspection.get(JDACProperty.GLOBAL_COMMAND_CONFIG));
             introspection.get(JDACInternalProperties.COMMAND_REGISTRY_INTERNAL).index();
+            updater.validate();
             updater.updateAllCommands();
 
-            introspection.get(JDACInternalProperties.JDA_CONTEXT).performTask(it -> it.addEventListener(jdaEventListener), false);
+            try {
+                introspection.get(JDACInternalProperties.JDA_CONTEXT).performTask(it -> it.addEventListener(jdaEventListener), false);
 
-            log.debug("Run Extension#onStart()");
-            extensions.callOnStart(this);
+                log.debug("Run Extension#onStart()");
+                extensions.callOnStart(this);
 
-            System.out.printf("\n%s\n\n", JDACException.errorMessage("starting-message"));
+                System.out.printf("\n%s\n\n", JDACException.errorMessage("starting-message"));
 
-            introspection.publish(new FrameworkStartEvent());
+                introspection.publish(new FrameworkStartEvent());
+            } catch (RuntimeException e) {
+                updater.shutdown();
+                throw e;
+            }
         });
     }
 
@@ -135,12 +143,15 @@ public final class JDACommands {
     ///
     /// If [JDACBuilder#shutdownJDA(boolean)] is set to `true``, the underlying [JDA] or [ShardManager] instance will
     /// be shutdown too.
+    ///
+    /// Command updates requested afterwards fail with an [IllegalStateException].
     public void shutdown() {
         introspection.publish(new FrameworkShutdownEvent());
 
         JDAContext jdaContext = introspection.get(JDACInternalProperties.JDA_CONTEXT);
 
         jdaContext.performTask(jda -> jda.removeEventListener(jdaEventListener), false);
+        updater.shutdown();
 
         if (introspection.get(JDACProperty.SHUTDOWN_JDA)) {
             jdaContext.shutdown();
@@ -158,24 +169,38 @@ public final class JDACommands {
 
     /// Updates all global commands, the ones defined in code with [CommandScope#GLOBAL] and the ones registered at
     /// runtime.
-    public void updateGlobalCommands() {
-        updater.updateGlobalCommands();
+    ///
+    /// The update is built and sent on a separate thread, one after another in the order the updates were requested.
+    ///
+    /// @return a [CompletableFuture] completing once Discord answered, or exceptionally if the update couldn't be built
+    ///         or Discord refused it
+    public CompletableFuture<Void> updateGlobalCommands() {
+        return updater.updateGlobalCommands();
     }
 
     /// Updates the guild commands of every guild whose update was postponed because it wasn't cached when a
     /// [io.github.kaktushose.jdac.definitions.interactions.CommandSession] was flushed. If commands defined in code use
     /// [CommandScope#GUILD], every guild is updated, as the [io.github.kaktushose.jdac.scope.GuildScopeProvider] may
     /// assign them to other guilds than before.
-    public void updateGuildCommands() {
-        updater.updatePostponedGuildCommands();
+    ///
+    /// The update is built and sent on a separate thread, one after another in the order the updates were requested.
+    ///
+    /// @return a [CompletableFuture] completing once Discord answered, or exceptionally if the update couldn't be built
+    ///         or Discord refused it
+    public CompletableFuture<Void> updateGuildCommands() {
+        return updater.updatePostponedGuildCommands();
     }
 
     /// Updates the guild commands of the given [Guild]s, the ones defined in code with [CommandScope#GUILD] and the ones
     /// registered at runtime. The given guilds count as updated, they are no longer postponed.
     ///
+    /// The update is built and sent on a separate thread, one after another in the order the updates were requested.
+    ///
     /// @param guilds a [Collection] of guilds to update.
-    public void updateGuildCommands(Collection<Guild> guilds) {
-        updater.updateGuildCommands(Objects.requireNonNull(guilds));
+    /// @return a [CompletableFuture] completing once Discord answered for every guild, or exceptionally if the update
+    ///         couldn't be built or Discord refused it for a guild
+    public CompletableFuture<Void> updateGuildCommands(Collection<Guild> guilds) {
+        return updater.updateGuildCommands(Objects.requireNonNull(guilds));
     }
 
     /// Gets a [`Button`][io.github.kaktushose.jdac.annotations.interactions.Button] based on the method name

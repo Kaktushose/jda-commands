@@ -176,16 +176,18 @@ public class TestScenario {
             when(jda.retrieveApplicationEmojis()).thenReturn(new AppEmojiRestAction());
 
             // cache commands passed to CommandUpdater
-            List<CommandData> commands = new ArrayList<>();
+            List<CommandData> commands = Collections.synchronizedList(new ArrayList<>());
             CommandListUpdateAction commandListUpdateAction = mock(CommandListUpdateAction.class);
             when(jda.updateCommands()).thenReturn(commandListUpdateAction);
             when(commandListUpdateAction.addCommands(anyCollection())).then(invocation -> {
                 commands.addAll(invocation.getArgument(0));
                 return invocation.getMock();
             });
+            when(commandListUpdateAction.submit()).thenReturn(CompletableFuture.completedFuture(List.of()));
 
             consumer.accept(jdacBuilder);
             JDACommands jdaCommands = jdacBuilder.start();
+            jdaCommands.updateGuildCommands(List.of()).join();
 
             return new TestScenario(new Context(eventManager.get(), klass, jdaCommands, commands));
         }

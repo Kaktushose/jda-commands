@@ -12,6 +12,7 @@ import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 /// Registers and unregisters runtime commands at the [CommandRegistry] and records which guilds and whether the global
 /// commands changed. [#flush()] and [#close()] send one update per changed guild and one for the global commands to
@@ -124,11 +125,16 @@ public sealed interface CommandSession extends AutoCloseable permits CommandSess
     /// Sends one update for every guild whose runtime commands changed through this session since the last flush and
     /// one for the global commands if they changed. Does nothing if nothing changed. The session stays open.
     ///
+    /// The updates are built and sent on a separate thread, one after another in the order they were requested.
+    ///
+    /// @return a [CompletableFuture] completing once Discord answered every update, or exceptionally if an update
+    ///         couldn't be built or Discord refused it
     /// @throws IllegalStateException if this session is closed or if [io.github.kaktushose.jdac.JDACommands] isn't
     ///                               started yet
-    void flush();
+    CompletableFuture<Void> flush();
 
-    /// Flushes the changes and closes this session. Closing a closed session does nothing.
+    /// Flushes the changes and closes this session without waiting for the updates. Failed updates are logged. Closing
+    /// a closed session does nothing.
     ///
     /// @throws IllegalStateException if [io.github.kaktushose.jdac.JDACommands] isn't started yet
     @Override

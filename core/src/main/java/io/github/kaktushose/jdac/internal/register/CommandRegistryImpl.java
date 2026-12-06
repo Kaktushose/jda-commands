@@ -35,9 +35,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -61,7 +62,7 @@ public final class CommandRegistryImpl implements CommandRegistry {
     private volatile List<CommandEntry> scoped = List.of();
     private final ReentrantLock lock = new ReentrantLock();
     private final CommandLog postponed = new CommandLog();
-    private volatile @Nullable Consumer<Changes> updater;
+    private volatile @Nullable Function<Changes, CompletableFuture<Void>> updater;
 
     /// Constructs a new CommandRegistryImpl.
     ///
@@ -84,7 +85,7 @@ public final class CommandRegistryImpl implements CommandRegistry {
     /// Sets the action sending [Changes] to Discord.
     ///
     /// @param updater the action sending the [Changes]
-    public void updater(Consumer<Changes> updater) {
+    public void updater(Function<Changes, CompletableFuture<Void>> updater) {
         this.updater = updater;
     }
 
@@ -129,8 +130,8 @@ public final class CommandRegistryImpl implements CommandRegistry {
         }
     }
 
-    void flush(CommandLog changeLog) {
-        Consumer<Changes> current = updater;
+    CompletableFuture<Void> flush(CommandLog changeLog) {
+        Function<Changes, CompletableFuture<Void>> current = updater;
         if (current == null) {
             throw new IllegalStateException("Commands can't be updated before JDACommands is started");
         }
@@ -141,9 +142,7 @@ public final class CommandRegistryImpl implements CommandRegistry {
         } finally {
             lock.unlock();
         }
-        if (!drained.isEmpty()) {
-            current.accept(drained);
-        }
+        return drained.isEmpty() ? CompletableFuture.completedFuture(null) : current.apply(drained);
     }
 
     private List<CommandEntry> annotated(CommandScope scope) {
