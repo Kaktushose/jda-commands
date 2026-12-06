@@ -4,8 +4,10 @@ import io.github.kaktushose.jdac.definitions.interactions.CustomId;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionDefinition.ReplyConfig;
 import io.github.kaktushose.jdac.internal.Helpers;
 import io.github.kaktushose.jdac.internal.logging.JDACLogger;
+import io.github.kaktushose.jdac.property.JDACIntrospection;
 import io.github.kaktushose.jdac.property.JDACProperty;
 import io.github.kaktushose.jdac.property.internal.JDACIntrospectionImpl;
+import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.events.interaction.GenericInteractionCreateEvent;
 import net.dv8tion.jda.api.events.interaction.command.CommandAutoCompleteInteractionEvent;
@@ -25,14 +27,11 @@ import java.util.concurrent.ConcurrentHashMap;
 @ApiStatus.Internal
 public final class JDAEventListener extends ListenerAdapter {
 
-
     private static final Logger log = JDACLogger.getLogger(JDAEventListener.class);
     private final Map<String, Runtime> runtimes = new ConcurrentHashMap<>();
-    private final JDACIntrospectionImpl introspection;
     private final RuntimeIdGenerator generator;
 
-    public JDAEventListener(JDA jda, JDACIntrospectionImpl introspection) {
-        this.introspection = introspection;
+    public JDAEventListener(JDA jda) {
         this.generator = new RuntimeIdGenerator(jda.getShardInfo());
     }
 
@@ -41,6 +40,7 @@ public final class JDAEventListener extends ListenerAdapter {
     public void onGenericInteractionCreate(GenericInteractionCreateEvent jdaEvent) {
         checkRuntimesAlive();
 
+        JDACIntrospectionImpl introspection = (JDACIntrospectionImpl) JDACIntrospection.accessScoped();
         Runtime runtime = switch (jdaEvent) {
             // always create new one for command events (starter)
             case SlashCommandInteractionEvent _, GenericContextInteractionEvent<?> _,
@@ -70,8 +70,6 @@ public final class JDAEventListener extends ListenerAdapter {
             log.debug("Received unknown event: {}", jdaEvent);
             return;
         }
-
-
 
         if (Helpers.isValidWithoutComponents(componentEvent.getMessage())) {
             componentEvent.editComponents().queue();

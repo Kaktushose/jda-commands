@@ -1,5 +1,6 @@
 package io.github.kaktushose.jdac.definitions.interactions;
 
+import io.github.kaktushose.jdac.annotations.UnstableApi;
 import io.github.kaktushose.jdac.definitions.description.ClassDescription;
 import io.github.kaktushose.jdac.definitions.description.MethodDescription;
 import io.github.kaktushose.jdac.definitions.features.CustomIdJDAEntity;
@@ -21,12 +22,13 @@ import java.util.Optional;
 /// @param permissions       a [Collection] of permissions for this modal
 /// @param title             the title of the modal
 /// @param components        a [Collection] of [ModalTopLevelComponent]s that will be added to this modal
+@UnstableApi
 public record ModalDefinition(
         ClassDescription classDescription,
         MethodDescription methodDescription,
         Collection<String> permissions,
         String title,
-        Collection<ModalTopLevelComponent> components
+        Collection<? extends ModalTopLevelComponent> components
 ) implements InteractionDefinition, CustomIdJDAEntity<Modal> {
 
     /// Builds a new [ModalDefinition] from the given [MethodBuildContext].
@@ -42,7 +44,7 @@ public record ModalDefinition(
     }
 
     /// Builds a new [ModalDefinition] with the given values.
-    public ModalDefinition with(@Nullable String title, @Nullable Collection<ModalTopLevelComponent> components) {
+    public ModalDefinition with(@Nullable String title, @Nullable Collection<? extends ModalTopLevelComponent> components) {
         return new ModalDefinition(
                 classDescription,
                 methodDescription,
