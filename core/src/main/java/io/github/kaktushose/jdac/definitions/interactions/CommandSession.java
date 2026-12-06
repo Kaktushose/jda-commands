@@ -125,19 +125,18 @@ public sealed interface CommandSession extends AutoCloseable permits CommandSess
     /// one for the global commands if they changed. Does nothing if nothing changed. The session stays open.
     ///
     /// The updates are built and sent on a separate thread, one after another in the order they were requested.
-    /// Inside a runtime, for example in an interaction controller method, this method waits until Discord answered and
-    /// throws the failure of an update, thus defer the reply first. Elsewhere it returns at once and failures are
-    /// logged. Guilds that aren't cached yet are updated by the next
+    /// This method waits until Discord answered and throws the failure of an update. Inside an interaction controller
+    /// method, defer the reply first. Guilds that aren't cached yet are updated by the next
     /// [io.github.kaktushose.jdac.JDACommands#updateGuildCommands()].
     ///
     /// @throws IllegalStateException if this session is closed, if [io.github.kaktushose.jdac.JDACommands] isn't
-    ///                               started yet or, inside a runtime, if it is shut down
+    ///                               started yet or if it is shut down
     void flush();
 
-    /// Flushes the changes and closes this session. Like [#flush()], it only waits for the updates inside a runtime.
-    /// Closing a closed session does nothing.
+    /// Flushes the changes and closes this session. Like [#flush()], it waits until Discord answered and throws the
+    /// failure of an update. Closing a closed session does nothing.
     ///
-    /// @throws IllegalStateException if [io.github.kaktushose.jdac.JDACommands] isn't started yet
+    /// @throws IllegalStateException if [io.github.kaktushose.jdac.JDACommands] isn't started yet or if it is shut down
     @Override
     void close();
 }

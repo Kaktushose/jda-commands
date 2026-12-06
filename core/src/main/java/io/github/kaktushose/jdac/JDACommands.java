@@ -79,7 +79,7 @@ public final class JDACommands {
     /// This can be configured by setting [JDACBuilder#shutdownJDA(boolean)] to `false`.
     ///
     /// Declaration errors of commands, such as duplicate commands, are thrown here. The commands are then sent to
-    /// Discord in the background, failures of that update are logged.
+    /// Discord and this method waits until Discord answered. Failures of that update are logged.
     ///
     /// @param jda the corresponding [JDA] instance
     /// @return a new JDACommands instance
@@ -94,7 +94,7 @@ public final class JDACommands {
     /// This can be configured by setting [JDACBuilder#shutdownJDA(boolean)] to `false`.
     ///
     /// Declaration errors of commands, such as duplicate commands, are thrown here. The commands are then sent to
-    /// Discord in the background, failures of that update are logged.
+    /// Discord and this method waits until Discord answered. Failures of that update are logged.
     ///
     /// @param shardManager the corresponding [ShardManager] instance
     /// @return a new JDACommands instance
@@ -125,7 +125,7 @@ public final class JDACommands {
             introspection.get(JDACInternalProperties.INTERACTION_REGISTRY).index(classFinder.search(Interaction.class), introspection.get(JDACProperty.GLOBAL_COMMAND_CONFIG));
             introspection.get(JDACInternalProperties.COMMAND_REGISTRY_INTERNAL).index();
             updater.validate();
-            updater.updateAllCommands();
+            updater.updateAllCommands().exceptionally(_ -> null).join();
 
             try {
                 introspection.get(JDACInternalProperties.JDA_CONTEXT).performTask(it -> it.addEventListener(jdaEventListener), false);
@@ -149,8 +149,7 @@ public final class JDACommands {
     /// If [JDACBuilder#shutdownJDA(boolean)] is set to `true``, the underlying [JDA] or [ShardManager] instance will
     /// be shutdown too.
     ///
-    /// Command updates requested afterwards fail: inside a runtime they throw an [IllegalStateException], elsewhere a
-    /// warning is logged.
+    /// Command updates requested afterwards throw an [IllegalStateException].
     public void shutdown() {
         introspection.publish(new FrameworkShutdownEvent());
 
@@ -177,9 +176,8 @@ public final class JDACommands {
     /// runtime.
     ///
     /// The update is built and sent on a separate thread, one after another in the order the updates were requested.
-    /// Inside a runtime, for example in an interaction controller method, this method waits until Discord answered and
-    /// throws the failure of the update, thus defer the reply first. Elsewhere it returns at once and failures are
-    /// logged.
+    /// This method waits until Discord answered and throws the failure of the update. Inside an interaction controller
+    /// method, defer the reply first.
     public void updateGlobalCommands() {
         CommandUpdater.complete(updater.updateGlobalCommands());
     }
@@ -190,9 +188,8 @@ public final class JDACommands {
     /// [io.github.kaktushose.jdac.scope.GuildScopeProvider] may assign them to other guilds than before.
     ///
     /// The update is built and sent on a separate thread, one after another in the order the updates were requested.
-    /// Inside a runtime, for example in an interaction controller method, this method waits until Discord answered and
-    /// throws the failure of the update, thus defer the reply first. Elsewhere it returns at once and failures are
-    /// logged.
+    /// This method waits until Discord answered and throws the failure of the update. Inside an interaction controller
+    /// method, defer the reply first.
     public void updateGuildCommands() {
         CommandUpdater.complete(updater.updatePostponedGuildCommands());
     }
@@ -201,9 +198,8 @@ public final class JDACommands {
     /// registered at runtime. The given guilds count as updated, they are no longer postponed.
     ///
     /// The update is built and sent on a separate thread, one after another in the order the updates were requested.
-    /// Inside a runtime, for example in an interaction controller method, this method waits until Discord answered and
-    /// throws the failure of the update, thus defer the reply first. Elsewhere it returns at once and failures are
-    /// logged.
+    /// This method waits until Discord answered and throws the failure of the update. Inside an interaction controller
+    /// method, defer the reply first.
     ///
     /// @param guilds a [Collection] of guilds to update.
     public void updateGuildCommands(Collection<Guild> guilds) {

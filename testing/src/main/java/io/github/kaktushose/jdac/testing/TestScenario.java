@@ -7,7 +7,6 @@ import io.github.kaktushose.jdac.definitions.interactions.CustomId;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition;
 import io.github.kaktushose.jdac.dispatching.instance.Instantiator;
-import io.github.kaktushose.jdac.internal.register.CommandRegistryImpl;
 import io.github.kaktushose.jdac.message.i18n.FluavaLocalizer;
 import io.github.kaktushose.jdac.message.i18n.Localizer;
 import io.github.kaktushose.jdac.property.JDACIntrospection;
@@ -188,7 +187,6 @@ public class TestScenario {
 
             consumer.accept(jdacBuilder);
             JDACommands jdaCommands = jdacBuilder.start();
-            ((CommandRegistryImpl) jdaCommands.commands()).awaitUpdates();
 
             return new TestScenario(new Context(eventManager.get(), klass, jdaCommands, commands));
         }

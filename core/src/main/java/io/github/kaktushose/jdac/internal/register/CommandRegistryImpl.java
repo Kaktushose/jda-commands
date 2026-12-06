@@ -129,17 +129,6 @@ public final class CommandRegistryImpl implements CommandRegistry {
         }
     }
 
-    /// Waits until every command update requested before was built and handed to JDA.
-    ///
-    /// @throws IllegalStateException if [JDACommands][io.github.kaktushose.jdac.JDACommands] isn't started yet
-    public void awaitUpdates() {
-        CommandUpdater current = updater;
-        if (current == null) {
-            throw new IllegalStateException("Commands can't be updated before JDACommands is started");
-        }
-        current.awaitUpdates();
-    }
-
     CompletableFuture<Void> flush(CommandLog changeLog) {
         CommandUpdater current = updater;
         if (current == null) {

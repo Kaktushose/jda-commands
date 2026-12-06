@@ -20,7 +20,6 @@ import io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent;
 import io.github.kaktushose.jdac.dispatching.events.interactions.ComponentEvent;
 import io.github.kaktushose.jdac.exceptions.ConfigurationException;
 import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
-import io.github.kaktushose.jdac.internal.register.CommandRegistryImpl;
 import io.github.kaktushose.jdac.property.JDACIntrospection;
 import io.github.kaktushose.jdac.property.JDACProperty;
 import io.github.kaktushose.jdac.testing.invocation.commands.SlashCommandInvocation.Option;
@@ -60,9 +59,9 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyCollection;
@@ -123,7 +122,6 @@ class RuntimeCommandTest {
         commands.register(Set.of(), spec("limit", "onCount"));
 
         scenario.jdaCommands().updateGlobalCommands();
-        awaitUpdates(scenario.jdaCommands());
 
         DataObject option = scenario.command("limit").orElseThrow().toData().getArray("options").getObject(0);
         assertEquals(1, option.getLong("min_value"));
@@ -138,7 +136,6 @@ class RuntimeCommandTest {
                 spec("docs setup linux", "onName"));
 
         scenario.jdaCommands().updateGlobalCommands();
-        awaitUpdates(scenario.jdaCommands());
 
         assertEquals("docs install", scenario.slash("docs install").invoke().content());
         assertEquals("docs setup linux", scenario.slash("docs setup linux").invoke().content());
@@ -171,7 +168,6 @@ class RuntimeCommandTest {
         commands.register(Set.of(), spec("help search", "onTopic"));
 
         scenario.jdaCommands().updateGlobalCommands();
-        awaitUpdates(scenario.jdaCommands());
 
         SlashCommandData help = scenario.command("help").orElseThrow();
         assertTrue(help.getSubcommands().getFirst().getOptions().getFirst().isAutoComplete());
@@ -380,7 +376,6 @@ class RuntimeCommandTest {
         List<CommandData> sent = new ArrayList<>();
 
         scenario.jdaCommands().updateGuildCommands(List.of(guild(10L, sent)));
-        awaitUpdates(scenario.jdaCommands());
 
         DataObject show = sent.getFirst().toData().getArray("options")
                 .stream(DataArray::getObject)
@@ -415,7 +410,6 @@ class RuntimeCommandTest {
         List<CommandData> second = new ArrayList<>();
 
         scenario.jdaCommands().updateGuildCommands(List.of(guild(10L, first), guild(11L, second)));
-        awaitUpdates(scenario.jdaCommands());
 
         assertEquals(List.of("install"), names(first));
         assertTrue(second.isEmpty());
@@ -431,7 +425,6 @@ class RuntimeCommandTest {
             session.register(Set.of(10L), spec("docs", "onOk"));
             assertTrue(session.unregister(10L, "tag"));
         }
-        awaitUpdates(bot.jdac());
 
         verify(bot.ten(), times(1)).updateCommands();
         verify(bot.eleven(), times(1)).updateCommands();
@@ -447,7 +440,6 @@ class RuntimeCommandTest {
         try (CommandSession session = bot.jdac().commands().session()) {
             assertFalse(session.unregister(10L, "install"));
         }
-        awaitUpdates(bot.jdac());
 
         verify(bot.ten(), never()).updateCommands();
         verify(bot.eleven(), never()).updateCommands();
@@ -461,7 +453,6 @@ class RuntimeCommandTest {
         try (CommandSession session = bot.jdac().commands().session()) {
             session.register(Set.of(), spec("install", "onOk"));
         }
-        awaitUpdates(bot.jdac());
 
         verify(bot.jda(), times(2)).updateCommands();
         verify(bot.ten(), never()).updateCommands();
@@ -478,7 +469,6 @@ class RuntimeCommandTest {
             assertThrows(InvalidDeclarationException.class, () -> session.register(Set.of(11L), spec("docs", "missing")));
             assertThrows(ConfigurationException.class, () -> session.register(Set.of(10L, 11L), spec("install", "onOk")));
         }
-        awaitUpdates(bot.jdac());
 
         verify(bot.ten(), never()).updateCommands();
         verify(bot.eleven(), never()).updateCommands();
@@ -492,7 +482,6 @@ class RuntimeCommandTest {
 
         session.close();
         session.close();
-        awaitUpdates(bot.jdac());
 
         verify(bot.ten(), times(1)).updateCommands();
         assertThrows(IllegalStateException.class, () -> session.register(Set.of(11L), spec("docs", "onOk")));
@@ -507,12 +496,10 @@ class RuntimeCommandTest {
         try (CommandSession session = bot.jdac().commands().session()) {
             session.register(Set.of(10L), spec("install", "onOk"));
             session.flush();
-            awaitUpdates(bot.jdac());
             verify(bot.ten(), times(1)).updateCommands();
 
             session.register(Set.of(11L), spec("install", "onOk"));
         }
-        awaitUpdates(bot.jdac());
 
         verify(bot.ten(), times(1)).updateCommands();
         verify(bot.eleven(), times(1)).updateCommands();
@@ -526,7 +513,6 @@ class RuntimeCommandTest {
         }
 
         bot.jdac().updateGuildCommands();
-        awaitUpdates(bot.jdac());
 
         verify(bot.ten(), times(1)).updateCommands();
     }
@@ -537,15 +523,12 @@ class RuntimeCommandTest {
         try (CommandSession session = bot.jdac().commands().session()) {
             session.register(Set.of(12L), spec("install", "onOk"));
         }
-        awaitUpdates(bot.jdac());
 
         List<CommandData> sent = new ArrayList<>();
         Guild twelve = guild(12L, sent);
         when(bot.cache().getElementById(12L)).thenReturn(twelve);
         bot.jdac().updateGuildCommands();
-        awaitUpdates(bot.jdac());
         bot.jdac().updateGuildCommands();
-        awaitUpdates(bot.jdac());
 
         assertEquals(List.of("install"), names(sent));
         verify(twelve, times(1)).updateCommands();
@@ -557,14 +540,11 @@ class RuntimeCommandTest {
         try (CommandSession session = bot.jdac().commands().session()) {
             session.register(Set.of(12L), spec("install", "onOk"));
         }
-        awaitUpdates(bot.jdac());
 
         Guild twelve = guild(12L, new ArrayList<>());
         when(bot.cache().getElementById(12L)).thenReturn(twelve);
         bot.jdac().updateGuildCommands(List.of(twelve));
-        awaitUpdates(bot.jdac());
         bot.jdac().updateGuildCommands();
-        awaitUpdates(bot.jdac());
 
         verify(twelve, times(1)).updateCommands();
     }
@@ -604,8 +584,7 @@ class RuntimeCommandTest {
 
         bot.setup().register(Set.of(10L, 11L), spec("install", "onOk"));
 
-        bot.jdac().updateGuildCommands(List.of(bot.ten(), bot.eleven()));
-        awaitUpdates(bot.jdac());
+        assertThrows(IllegalArgumentException.class, () -> bot.jdac().updateGuildCommands(List.of(bot.ten(), bot.eleven())));
 
         assertEquals(List.of("install"), names(bot.sentEleven()));
     }
@@ -629,8 +608,7 @@ class RuntimeCommandTest {
         session.register(Set.of(), spec("install", "onOk"));
         session.register(Set.of(10L), spec("docs", "onOk"));
 
-        session.close();
-        awaitUpdates(bot.jdac());
+        assertThrows(IllegalArgumentException.class, session::close);
 
         assertEquals(List.of("docs"), names(bot.sentTen()));
     }
@@ -641,7 +619,6 @@ class RuntimeCommandTest {
                 new IntegrationType[0], CommandScope.GUILD, false, new Permission[0])));
 
         bot.jdac().updateGuildCommands();
-        awaitUpdates(bot.jdac());
 
         verify(bot.ten(), times(1)).updateCommands();
         verify(bot.eleven(), times(1)).updateCommands();
@@ -654,11 +631,10 @@ class RuntimeCommandTest {
         CommandListUpdateAction tenAction = bot.ten().updateCommands();
         when(tenAction.submit()).thenReturn(CompletableFuture.failedFuture(refused));
 
-        try (CommandSession session = bot.jdac().commands().session()) {
-            session.register(Set.of(10L, 11L), spec("install", "onOk"));
-        }
-        awaitUpdates(bot.jdac());
+        CommandSession session = bot.jdac().commands().session();
+        session.register(Set.of(10L, 11L), spec("install", "onOk"));
 
+        assertSame(refused, assertThrows(IllegalStateException.class, session::close));
         assertEquals(List.of("install"), names(bot.sentEleven()));
     }
 
@@ -676,24 +652,22 @@ class RuntimeCommandTest {
                 })));
         fail.set(true);
 
-        bot.jdac().updateGuildCommands();
+        assertThrows(IllegalStateException.class, () -> bot.jdac().updateGuildCommands());
         bot.jdac().updateGlobalCommands();
-        awaitUpdates(bot.jdac());
 
         verify(bot.jda(), times(2)).updateCommands();
     }
 
     @Test
-    void updateAfterShutdownIsDroppedTest() {
+    void updateAfterShutdownFailsTest() {
         Bot bot = bot();
         CommandSession session = bot.jdac().commands().session();
         session.register(Set.of(10L), spec("install", "onOk"));
 
         bot.jdac().shutdown();
 
-        assertDoesNotThrow(session::flush);
-        assertDoesNotThrow(session::close);
-        assertDoesNotThrow(() -> bot.jdac().updateGlobalCommands());
+        assertThrows(IllegalStateException.class, session::flush);
+        assertThrows(IllegalStateException.class, () -> bot.jdac().updateGlobalCommands());
         verify(bot.ten(), never()).updateCommands();
     }
 
@@ -718,10 +692,6 @@ class RuntimeCommandTest {
     @Test
     void duplicateCommandsFailStartTest() {
         assertThrows(ConfigurationException.class, () -> TestScenario.create(DuplicateController.class));
-    }
-
-    private static void awaitUpdates(JDACommands jdac) {
-        ((CommandRegistryImpl) jdac.commands()).awaitUpdates();
     }
 
     private static Bot bot() {

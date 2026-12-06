@@ -5,8 +5,6 @@ import io.github.kaktushose.jdac.definitions.interactions.command.ContextCommand
 import io.github.kaktushose.jdac.definitions.interactions.command.ContextSignature;
 import io.github.kaktushose.jdac.internal.JDAContext;
 import io.github.kaktushose.jdac.internal.logging.JDACLogger;
-import io.github.kaktushose.jdac.property.JDACIntrospection;
-import io.github.kaktushose.jdac.property.JDACScope;
 import io.github.kaktushose.jdac.property.internal.JDACIntrospectionImpl;
 import io.github.kaktushose.jdac.scope.GuildScopeProvider;
 import net.dv8tion.jda.api.entities.Guild;
@@ -138,20 +136,10 @@ public final class CommandUpdater {
         commandData(commandRegistry.scoped(), none);
     }
 
-    /// Waits until every update requested before was built and handed to JDA.
-    public void awaitUpdates() {
-        run(() -> CompletableFuture.completedFuture(null)).join();
-    }
-
-    /// Waits for the given update if it was requested inside a runtime (scope [JDACScope#RUNTIME] or later), for example
-    /// in an interaction controller method, and throws its failure. Outside a runtime the update stays in the background
-    /// and its failures are only logged.
+    /// Waits until Discord answered for the given update and throws its failure.
     ///
     /// @param update the update to complete
     public static void complete(CompletableFuture<Void> update) {
-        if (!insideRuntime()) {
-            return;
-        }
         try {
             update.join();
         } catch (CompletionException e) {
@@ -164,11 +152,6 @@ public final class CommandUpdater {
                 case null, default -> throw e;
             }
         }
-    }
-
-    private static boolean insideRuntime() {
-        return JDACIntrospection.accessible()
-                && JDACIntrospection.accessScoped().scope().priority() >= JDACScope.RUNTIME.priority();
     }
 
     /// Stops accepting updates. Updates already submitted still run.

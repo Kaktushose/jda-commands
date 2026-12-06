@@ -197,13 +197,11 @@ sent.
 
 ### Waiting for Updates
 JDA-Commands builds and sends command updates on a separate thread, one after another in the order you requested them.
-Whether your call waits for them depends on where you make it:
+<CommandSession#flush()> and closing the session wait until Discord answered. If an update fails, the exception is
+thrown. Inside an interaction, it is handled like every other error of your method.
 
-- Inside an interaction, for example in a command method, <CommandSession#flush()> and closing the session wait until
-  Discord answered. If an update fails, the exception is thrown and handled like every other error of your method.
-  Discord rate limits command updates, so waiting can take longer than the three seconds an interaction has to be
-  acknowledged. Defer the reply before you update commands.
-- Everywhere else, for example in a scheduled task, they return at once. Failed updates are logged.
+Discord rate limits command updates, so waiting can take longer than the three seconds an interaction has to be
+acknowledged. Defer the reply before you update commands in an interaction.
 
 In this example, the <CommandRegistry> is [injected](../../di.md) as `commands`:
 
@@ -222,7 +220,7 @@ public void onCreate(CommandEvent event, String name, String content) {
 Guilds that aren't cached yet aren't updated right away, the next <JDACommands#updateGuildCommands()> updates them.
 
 ### Update Methods
-You can also update commands yourself. These methods wait for Discord under the same rule as a session:
+You can also update commands yourself. These methods wait for Discord like a session does:
 
 - <JDACommands#updateGuildCommands()> updates every guild that wasn't cached yet when a session sent its changes. If you
   have commands defined in code with <CommandScope#GUILD>, it updates every cached guild instead, because the

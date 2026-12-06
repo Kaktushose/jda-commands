@@ -4,7 +4,6 @@ import org.jspecify.annotations.NullMarked;
 /// The base module of jda-commands.
 ///
 @NullMarked
-@SuppressWarnings("module")
 module io.github.kaktushose.jdac.core {
     requires tools.jackson.databind;
     requires net.dv8tion.jda;
@@ -84,8 +83,6 @@ module io.github.kaktushose.jdac.core {
     exports io.github.kaktushose.jdac.components;
     exports io.github.kaktushose.jdac.components.container;
 
-
-    exports io.github.kaktushose.jdac.internal.register to io.github.kaktushose.jdac.testing;
 
     uses Extension;
 }
