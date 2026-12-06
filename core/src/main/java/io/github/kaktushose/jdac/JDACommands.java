@@ -79,6 +79,9 @@ public final class JDACommands {
     /// If any exception while configuration/start of JDA-Commands is thrown, the JDA instance if shutdown per default.
     /// This can be configured by setting [JDACBuilder#shutdownJDA(boolean)] to `false`.
     ///
+    /// Declaration errors of commands, such as duplicate commands, are thrown here. The commands are then sent to
+    /// Discord in the background, failures of that update are logged.
+    ///
     /// @param jda the corresponding [JDA] instance
     /// @return a new JDACommands instance
     public static JDACommands start(JDA jda) {
@@ -90,6 +93,9 @@ public final class JDACommands {
     ///
     /// If any exception while configuration/start of JDA-Commands is thrown, the JDA instance if shutdown per default.
     /// This can be configured by setting [JDACBuilder#shutdownJDA(boolean)] to `false`.
+    ///
+    /// Declaration errors of commands, such as duplicate commands, are thrown here. The commands are then sent to
+    /// Discord in the background, failures of that update are logged.
     ///
     /// @param shardManager the corresponding [ShardManager] instance
     /// @return a new JDACommands instance
@@ -172,21 +178,21 @@ public final class JDACommands {
     ///
     /// The update is built and sent on a separate thread, one after another in the order the updates were requested.
     ///
-    /// @return a [CompletableFuture] completing once Discord answered, or exceptionally if the update couldn't be built
-    ///         or Discord refused it
+    /// @return a [CompletableFuture] completing once Discord answered, or exceptionally if the update couldn't be
+    ///         built, Discord refused it or this instance is shut down
     public CompletableFuture<Void> updateGlobalCommands() {
         return updater.updateGlobalCommands();
     }
 
     /// Updates the guild commands of every guild whose update was postponed because it wasn't cached when a
     /// [io.github.kaktushose.jdac.definitions.interactions.CommandSession] was flushed. If commands defined in code use
-    /// [CommandScope#GUILD], every guild is updated, as the [io.github.kaktushose.jdac.scope.GuildScopeProvider] may
-    /// assign them to other guilds than before.
+    /// [CommandScope#GUILD], every cached guild is updated, as the
+    /// [io.github.kaktushose.jdac.scope.GuildScopeProvider] may assign them to other guilds than before.
     ///
     /// The update is built and sent on a separate thread, one after another in the order the updates were requested.
     ///
-    /// @return a [CompletableFuture] completing once Discord answered, or exceptionally if the update couldn't be built
-    ///         or Discord refused it
+    /// @return a [CompletableFuture] completing once Discord answered, or exceptionally if the update couldn't be
+    ///         built, Discord refused it or this instance is shut down
     public CompletableFuture<Void> updateGuildCommands() {
         return updater.updatePostponedGuildCommands();
     }
@@ -198,7 +204,7 @@ public final class JDACommands {
     ///
     /// @param guilds a [Collection] of guilds to update.
     /// @return a [CompletableFuture] completing once Discord answered for every guild, or exceptionally if the update
-    ///         couldn't be built or Discord refused it for a guild
+    ///         couldn't be built, Discord refused it for a guild or this instance is shut down
     public CompletableFuture<Void> updateGuildCommands(Collection<Guild> guilds) {
         return updater.updateGuildCommands(Objects.requireNonNull(guilds));
     }

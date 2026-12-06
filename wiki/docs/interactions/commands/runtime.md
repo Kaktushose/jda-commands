@@ -48,8 +48,8 @@ dynamic commands.
     by the name of the invoked command, as `onTag` does above.
 
 ## Registering Commands
-You register runtime commands with the <CommandRegistry>. Get it with <JDACommands#commands()> or inject it like the
-other [framework components](../../di.md).
+You register runtime commands through a <CommandSession>, which you open at the <CommandRegistry>. Get the registry
+with <JDACommands#commands()> or inject it like the other [framework components](../../di.md).
 
 A <CommandSpec> defines a slash command by its name and description. It references the method that executes the
 command with a <CommandTarget>:
@@ -163,25 +163,18 @@ ignored for runtime commands.
 Guild commands are stored per guild, so each guild can have its own command with the same name. You unregister a
 command by its root name. This removes all its sub commands and the context commands of that name.
 
-- <CommandRegistry#unregister(long, String)> unregisters a command for one guild. It stays registered for its other
+- <CommandSession#unregister(long, String)> unregisters a command for one guild. It stays registered for its other
   guilds.
-- <CommandRegistry#unregister(String)> unregisters a global command.
+- <CommandSession#unregister(String)> unregisters a global command.
 
 To check whether a root name is already used, call <CommandRegistry#isTaken(Long, String)>.
 <CommandRegistry#entries()> lists all commands, the ones defined in code and the ones registered at runtime.
 
 ## Updating Commands
 Registering and unregistering doesn't update the commands at Discord right away. Discord limits how often the commands
-of a guild can be created. That's why JDA-Commands records which guilds changed and updates each of them only once,
-when you close a session or call an update method.
-
-??? tip "Unregistered Commands"
-    Until the commands are updated, users can still execute an unregistered command. JDA-Commands will then reply
-    with the <ErrorMessageFactory#getTimedOutComponentMessage(GenericInteractionCreateEvent)>.
-
-### Sessions
-The easiest way is a <CommandSession>. It records the changes you make through it. When you close it, it sends one
-update for every guild you changed and one for the global commands if you changed them:
+of a guild can be created. That's why a <CommandSession> records which guilds you changed and updates each of them only
+once. When you close it, it sends one update for every guild you changed and one for the global commands if you changed
+them:
 
 ```java
 try (CommandSession session = jdaCommands.commands().session()) {
@@ -191,25 +184,40 @@ try (CommandSession session = jdaCommands.commands().session()) {
 }
 ```
 
-If you keep a session open for longer, call <CommandSession#flush()> to send the changes without closing it.
+If you keep a session open for longer, call <CommandSession#flush()> to send the changes without closing it. If you
+write code that only registers commands, let it take a <CommandSession>. The caller then decides when the commands are
+sent.
 
 !!! note
     A session is meant to be used by one thread.
 
-The <CommandRegistry> and the <CommandSession> both implement <CommandWriter>. If you write code that only registers
-commands, let it take a <CommandWriter>. The caller then decides when the commands are sent.
+??? tip "Unregistered Commands"
+    Until the commands are updated, users can still execute an unregistered command. JDA-Commands will then reply
+    with the <ErrorMessageFactory#getTimedOutComponentMessage(GenericInteractionCreateEvent)>.
 
-### Without a Session
-You can also register commands directly at the <CommandRegistry>. It records the changes as well, and the update
-methods use them:
+### Waiting for Updates
+JDA-Commands builds and sends command updates on a separate thread, one after another in the order you requested them.
+Closing a session doesn't wait for the updates, failed updates are logged. If you want to know when Discord accepted
+them, use the <java.util.concurrent.CompletableFuture> that <CommandSession#flush()> returns:
 
-- <JDACommands#updateGuildCommands()> updates every guild whose runtime commands changed. If you have commands
-  defined in code with <CommandScope#GUILD>, it updates every guild instead, because the
+```java
+try (CommandSession session = jdaCommands.commands().session()) {
+    session.register(Set.of(guild.getIdLong()), new CommandSpec(tag.name(), tag.description(), target));
+    session.flush().thenRun(() -> channel.sendMessage("The command is ready").queue());
+}
+```
+
+The future fails if an update couldn't be built or Discord refused it. Guilds that aren't cached yet don't fail it, the
+next <JDACommands#updateGuildCommands()> updates them.
+
+### Update Methods
+You can also update commands yourself. These methods return a <java.util.concurrent.CompletableFuture> as well:
+
+- <JDACommands#updateGuildCommands()> updates every guild that wasn't cached yet when a session sent its changes. If you
+  have commands defined in code with <CommandScope#GUILD>, it updates every cached guild instead, because the
   <io.github.kaktushose.jdac.scope.GuildScopeProvider> may assign them to other guilds than before.
 - <JDACommands#updateGuildCommands(Collection)> updates the given guilds.
 - <JDACommands#updateGlobalCommands()> updates the global commands.
-
-If a guild isn't cached yet, the next <JDACommands#updateGuildCommands()> updates it.
 
 ## Auto Complete
 [Auto complete](slash.md#auto-complete) works like for annotated commands. You can reference the command by the name

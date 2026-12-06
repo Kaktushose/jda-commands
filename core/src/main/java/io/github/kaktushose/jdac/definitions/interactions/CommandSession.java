@@ -125,10 +125,12 @@ public sealed interface CommandSession extends AutoCloseable permits CommandSess
     /// Sends one update for every guild whose runtime commands changed through this session since the last flush and
     /// one for the global commands if they changed. Does nothing if nothing changed. The session stays open.
     ///
-    /// The updates are built and sent on a separate thread, one after another in the order they were requested.
+    /// The updates are built and sent on a separate thread, one after another in the order they were requested. Guilds
+    /// that aren't cached yet don't fail the future, they are updated by the next
+    /// [io.github.kaktushose.jdac.JDACommands#updateGuildCommands()].
     ///
     /// @return a [CompletableFuture] completing once Discord answered every update, or exceptionally if an update
-    ///         couldn't be built or Discord refused it
+    ///         couldn't be built, Discord refused it or [io.github.kaktushose.jdac.JDACommands] is shut down
     /// @throws IllegalStateException if this session is closed or if [io.github.kaktushose.jdac.JDACommands] isn't
     ///                               started yet
     CompletableFuture<Void> flush();

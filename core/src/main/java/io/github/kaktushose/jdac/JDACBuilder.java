@@ -350,6 +350,9 @@ public class JDACBuilder {
 
     /// This method applies all found implementations of [Extension],
     /// instantiates an instance of [JDACommands] and starts the framework.
+    ///
+    /// Declaration errors of commands, such as duplicate commands, are thrown here. The commands are then sent to
+    /// Discord in the background, failures of that update are logged.
     public JDACommands start() {
         log.info("Starting JDA-Commands...");
 
