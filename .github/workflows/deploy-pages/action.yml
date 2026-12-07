@@ -7,7 +7,7 @@ runs:
       with:
         ref: "gh-pages"
     - name: Upload artifact
-      uses: actions/upload-pages-artifact@v6
+      uses: actions/upload-pages-artifact@v5
       with:
         path: .
     - name: Deploy to GitHub Pages
