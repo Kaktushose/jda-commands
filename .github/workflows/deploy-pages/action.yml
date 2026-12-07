@@ -7,13 +7,13 @@ runs:
       with:
         ref: "gh-pages"
     - name: Upload artifact
-      uses: actions/upload-pages-artifact@v3
+      uses: actions/upload-pages-artifact@v6
       with:
         path: .
     - name: Deploy to GitHub Pages
-      uses: actions/deploy-pages@v4
+      uses: actions/deploy-pages@v5
     - name: Delete artifact
-      uses: geekyeggo/delete-artifact@v5.1.0
+      uses: geekyeggo/delete-artifact@v6
       with:
         name: 'github-pages'
     - uses: actions/checkout@v5 # checkout base branch again
