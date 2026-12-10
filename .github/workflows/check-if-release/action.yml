@@ -24,7 +24,7 @@ runs:
   using: "composite"
   steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     - name: jbang
       uses: jbangdev/setup-jbang@v0.1.1
     - id: check
