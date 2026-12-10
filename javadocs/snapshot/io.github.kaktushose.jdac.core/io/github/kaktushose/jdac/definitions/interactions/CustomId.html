@@ -54,26 +54,33 @@ loadScripts(document, 'script');</script>
 <nav role="navigation" class="toc" aria-label="Table of contents">
 <div class="toc-header">Contents&nbsp;<input type="text" class="filter-input" disabled placeholder="Filter contents (type .)" aria-label="Filter table of contents" autocomplete="off" spellcheck="false"><input type="reset" class="reset-filter" disabled tabindex="-1" value="Reset"></div>
 <ol class="toc-list" tabindex="-1">
-<li><a href="#" tabindex="0">Description</a></li>
+<li><a href="#" tabindex="0">Description</a>
+<ol class="toc-list">
+<li><a href="#custom-id-heading" tabindex="0">Custom ID</a>
+<ol class="toc-list">
+<li><a href="#format-heading" tabindex="0">Format</a></li>
+</ol>
+</li>
+</ol>
+</li>
 <li><a href="#field-summary" tabindex="0">Field Summary</a></li>
 <li><a href="#constructor-summary" tabindex="0">Constructor Summary</a></li>
 <li><a href="#method-summary" tabindex="0">Method Summary</a></li>
 <li><a href="#field-detail" tabindex="0">Field Details</a>
 <ol class="toc-list">
-<li><a href="#BOUND_CUSTOM_ID_REGEX" tabindex="0">BOUND_CUSTOM_ID_REGEX</a></li>
-<li><a href="#INDEPENDENT_CUSTOM_ID_REGEX" tabindex="0">INDEPENDENT_CUSTOM_ID_REGEX</a></li>
+<li><a href="#INDEPENDENT_ID" tabindex="0">INDEPENDENT_ID</a></li>
 </ol>
 </li>
 <li><a href="#constructor-detail" tabindex="0">Constructor Details</a>
 <ol class="toc-list">
-<li><a href="#%3Cinit%3E(java.lang.String,java.lang.String)" tabindex="0">CustomId(String, String)</a></li>
+<li><a href="#%3Cinit%3E(java.lang.String,java.lang.String,java.lang.String)" tabindex="0">CustomId(String, String, String)</a></li>
 </ol>
 </li>
 <li><a href="#method-detail" tabindex="0">Method Details</a>
 <ol class="toc-list">
 <li><a href="#fromMerged(java.lang.String)" tabindex="0">fromMerged(String)</a></li>
-<li><a href="#independent(java.lang.String)" tabindex="0">independent(String)</a></li>
-<li><a href="#isInvalid(java.lang.String)" tabindex="0">isInvalid(String)</a></li>
+<li><a href="#independent(java.lang.String,java.lang.String)" tabindex="0">independent(String, String)</a></li>
+<li><a href="#isValid(java.lang.String)" tabindex="0">isValid(String)</a></li>
 <li><a href="#merged()" tabindex="0">merged()</a></li>
 <li><a href="#runtimeId()" tabindex="0">runtimeId()</a></li>
 <li><a href="#isIndependent()" tabindex="0">isIndependent()</a></li>
@@ -82,6 +89,7 @@ loadScripts(document, 'script');</script>
 <li><a href="#hashCode()" tabindex="0">hashCode()</a></li>
 <li><a href="#equals(java.lang.Object)" tabindex="0">equals(Object)</a></li>
 <li><a href="#definitionId()" tabindex="0">definitionId()</a></li>
+<li><a href="#payload()" tabindex="0">payload()</a></li>
 </ol>
 </li>
 </ol>
@@ -101,17 +109,103 @@ loadScripts(document, 'script');</script>
 <dt>Record Components:</dt>
 <dd><code><span id="param-runtimeId">runtimeId</span></code> - the id of the <a href="../../../../../../../index.html#runtime-concept-heading"><code>Runtime</code></a> this custom id is bound to
 or the literal <code>independent</code>.</dd>
-<dd><code><span id="param-definitionId">definitionId</span></code> - the <a href="../Definition.html#definitionId()"><code>Definition.definitionId()</code></a></dd>
+<dd><code><span id="param-definitionId">definitionId</span></code> - the <a href="InteractionDefinition.html#definitionId()"><code>InteractionDefinition.definitionId()</code></a></dd>
+<dd><code><span id="param-payload">payload</span></code> - a user-provided custom information, see <a href="#payload()"><code>payload()</code></a></dd>
 </dl>
 <hr>
 <div class="horizontal-scroll">
-<div class="type-signature"><span class="modifiers">public record </span><span class="element-name type-name-label">CustomId</span>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;runtimeId, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;definitionId)
+<div class="type-signature"><span class="modifiers">public record </span><span class="element-name type-name-label">CustomId</span>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;runtimeId, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;definitionId, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;payload)
 <span class="extends-implements">extends <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Record.html" title="class or interface in java.lang" class="external-link">Record</a></span></div>
-<div class="block">Representation of a custom id used in modals, buttons or select menus.</div>
-<dl class="notes">
-<dt>Implementation Note:</dt>
-<dd>the custom id has the following format: <code>jdac.runtimeId.definitionId</code></dd>
-</dl>
+<div class="block"><h2 id="custom-id-heading">Custom ID</h2>
+<p>Representation of a custom id used in modals, buttons or select menus.</p>
+<h3 id="format-heading">Format</h3>
+<p>Discord allows custom ids to have a maximum character length of 100. We utilize
+this space by using a predefined format with explicit versioning.</p>
+<h4 id="the-current-version-is-2--heading">The current version is <code>2</code>:</h4>
+<table>
+<thead>
+<tr>
+<th>Position  (inclusive, 0 indexed)</th>
+<th>Description</th>
+<th><code>Value</code>/Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0-3</td>
+<td>Prefix</td>
+<td><code>jdac</code></td>
+</tr>
+<tr>
+<td>4-5</td>
+<td>Specification Version</td>
+<td>2 character decimal number</td>
+</tr>
+<tr>
+<td>6-16</td>
+<td>Runtime ID</td>
+<td>long as base64</td>
+</tr>
+<tr>
+<td>17-22</td>
+<td>Definition ID</td>
+<td>int (hashcode) as base64</td>
+</tr>
+<tr>
+<td>23 - 35</td>
+<td>Reserved for later use</td>
+<td><code>000000000000000</code></td>
+</tr>
+<tr>
+<td>36 - 99</td>
+<td>Payload</td>
+<td>user specific, 64 chars</td>
+</tr>
+</tbody>
+</table>
+<p>If the component is runtime independent, then its runtime id is <code>0</code>.</p>
+<h4 id="older-formats-heading">Older formats</h4>
+<h5 id="version-1-heading">Version 1</h5>
+<table>
+<thead>
+<tr>
+<th>Position  (inclusive, 0 indexed)</th>
+<th>Description</th>
+<th><code>Value</code>/Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0-3</td>
+<td>Prefix</td>
+<td><code>jdac</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>Separator</td>
+<td><code>.</code></td>
+</tr>
+<tr>
+<td>5-40</td>
+<td>Runtime ID</td>
+<td>UUID</td>
+</tr>
+<tr>
+<td>41</td>
+<td>Separator</td>
+<td><code>.</code></td>
+</tr>
+<tr>
+<td>42-52</td>
+<td>Definition ID</td>
+<td>int (hashcode) as base10</td>
+</tr>
+</tbody>
+</table>
+<p>Version 1 is the only version including separators. It can be identified as version 1, if the <code>jdac</code> prefix is followed
+by a separator (<code>.</code>).</p>
+<p>Only custom ids with runtime id set to <code>independent</code> are supported for version 1.</p>
+</div>
 </div>
 </section>
 <section class="summary">
@@ -125,12 +219,9 @@ or the literal <code>independent</code>.</dd>
 <div class="table-header col-first">Modifier and Type</div>
 <div class="table-header col-second">Field</div>
 <div class="table-header col-last">Description</div>
-<div class="col-first even-row-color"><code>static final <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
-<div class="col-second even-row-color"><code><a href="#BOUND_CUSTOM_ID_REGEX" class="member-name-link">BOUND_CUSTOM_ID_REGEX</a></code></div>
+<div class="col-first even-row-color"><code>static final long</code></div>
+<div class="col-second even-row-color"><code><a href="#INDEPENDENT_ID" class="member-name-link">INDEPENDENT_ID</a></code></div>
 <div class="col-last even-row-color">&nbsp;</div>
-<div class="col-first odd-row-color"><code>static final <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
-<div class="col-second odd-row-color"><code><a href="#INDEPENDENT_CUSTOM_ID_REGEX" class="member-name-link">INDEPENDENT_CUSTOM_ID_REGEX</a></code></div>
-<div class="col-last odd-row-color">&nbsp;</div>
 </div>
 </section>
 </li>
@@ -142,8 +233,9 @@ or the literal <code>independent</code>.</dd>
 <div class="summary-table two-column-summary">
 <div class="table-header col-first">Constructor</div>
 <div class="table-header col-last">Description</div>
-<div class="col-constructor-name even-row-color"><code><a href="#%3Cinit%3E(java.lang.String,java.lang.String)" class="member-name-link">CustomId</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;runtimeId,
- <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;definitionId)</code></div>
+<div class="col-constructor-name even-row-color"><code><a href="#%3Cinit%3E(java.lang.String,java.lang.String,java.lang.String)" class="member-name-link">CustomId</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;runtimeId,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;definitionId,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;payload)</code></div>
 <div class="col-last even-row-color">
 <div class="block">Creates an instance of a <code>CustomId</code> record class.</div>
 </div>
@@ -172,7 +264,7 @@ or the literal <code>independent</code>.</dd>
 <div class="block">Indicates whether some other object is "equal to" this one.</div>
 </div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static <a href="CustomId.html" title="class in io.github.kaktushose.jdac.definitions.interactions">CustomId</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#fromMerged(java.lang.String)" class="member-name-link">fromMerged</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;customId)</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#fromMerged(java.lang.String)" class="member-name-link">fromMerged</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;id)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
 <div class="block">Constructs a new <a href="CustomId.html" title="class in io.github.kaktushose.jdac.definitions.interactions"><code>CustomId</code></a> from the given String.</div>
 </div>
@@ -182,7 +274,8 @@ or the literal <code>independent</code>.</dd>
 <div class="block">Returns a hash code value for this object.</div>
 </div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static <a href="CustomId.html" title="class in io.github.kaktushose.jdac.definitions.interactions">CustomId</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#independent(java.lang.String)" class="member-name-link">independent</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;definitionId)</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#independent(java.lang.String,java.lang.String)" class="member-name-link">independent</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;definitionId,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;payload)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
 <div class="block">Constructs a new runtime-independent <a href="CustomId.html" title="class in io.github.kaktushose.jdac.definitions.interactions"><code>CustomId</code></a> from the given definition id.</div>
 </div>
@@ -197,23 +290,26 @@ or the literal <code>independent</code>.</dd>
 <div class="block">Checks if the passed custom id is runtime-independent.</div>
 </div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static boolean</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#isInvalid(java.lang.String)" class="member-name-link">isInvalid</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;customId)</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
-<div class="block">Checks if the passed custom id <em>doesn't</em> conform to the defined format of jda-commands.</div>
-</div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#isValid(java.lang.String)" class="member-name-link">isValid</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;id)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">&nbsp;</div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
 <div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#merged()" class="member-name-link">merged</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">The String representation of this custom id.</div>
 </div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#runtimeId()" class="member-name-link">runtimeId</a>()</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#payload()" class="member-name-link">payload</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Returns the value of the <a href="#param-payload"><code>payload</code></a> record component.</div>
+</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#runtimeId()" class="member-name-link">runtimeId</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Gets the runtime id of this custom id.</div>
 </div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>final <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#toString()" class="member-name-link">toString</a>()</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>final <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#toString()" class="member-name-link">toString</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Returns a string representation of this record class.</div>
 </div>
 </div>
@@ -234,26 +330,18 @@ or the literal <code>independent</code>.</dd>
 <h2>Field Details</h2>
 <ul class="member-list">
 <li>
-<section class="detail" id="BOUND_CUSTOM_ID_REGEX">
-<h3>BOUND_CUSTOM_ID_REGEX</h3>
+<section class="detail" id="INDEPENDENT_ID">
+<h3>INDEPENDENT_ID</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public static final</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></span>&nbsp;<span class="element-name">BOUND_CUSTOM_ID_REGEX</span></div>
+<div class="member-signature"><span class="modifiers">public static final</span>&nbsp;<span class="return-type">long</span>&nbsp;<span class="element-name">INDEPENDENT_ID</span></div>
 <dl class="notes">
 <dt>See Also:</dt>
 <dd>
 <ul class="tag-list">
-<li><a href="../../../../../../../constant-values.html#io.github.kaktushose.jdac.definitions.interactions.CustomId.BOUND_CUSTOM_ID_REGEX">Constant Field Values</a></li>
+<li><a href="../../../../../../../constant-values.html#io.github.kaktushose.jdac.definitions.interactions.CustomId.INDEPENDENT_ID">Constant Field Values</a></li>
 </ul>
 </dd>
 </dl>
-</div>
-</section>
-</li>
-<li>
-<section class="detail" id="INDEPENDENT_CUSTOM_ID_REGEX">
-<h3>INDEPENDENT_CUSTOM_ID_REGEX</h3>
-<div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public static final</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></span>&nbsp;<span class="element-name">INDEPENDENT_CUSTOM_ID_REGEX</span></div>
 </div>
 </section>
 </li>
@@ -266,16 +354,18 @@ or the literal <code>independent</code>.</dd>
 <h2>Constructor Details</h2>
 <ul class="member-list">
 <li>
-<section class="detail" id="&lt;init&gt;(java.lang.String,java.lang.String)">
+<section class="detail" id="&lt;init&gt;(java.lang.String,java.lang.String,java.lang.String)">
 <h3>CustomId</h3>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="element-name">CustomId</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;runtimeId,
- <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;definitionId)</span></div>
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;definitionId,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;payload)</span></div>
 <div class="block">Creates an instance of a <code>CustomId</code> record class.</div>
 <dl class="notes">
 <dt>Parameters:</dt>
 <dd><code>runtimeId</code> - the value for the <a href="#param-runtimeId"><code>runtimeId</code></a> record component</dd>
 <dd><code>definitionId</code> - the value for the <a href="#param-definitionId"><code>definitionId</code></a> record component</dd>
+<dd><code>payload</code> - the value for the <a href="#param-payload"><code>payload</code></a> record component</dd>
 </dl>
 </div>
 </section>
@@ -292,11 +382,11 @@ or the literal <code>independent</code>.</dd>
 <section class="detail" id="fromMerged(java.lang.String)">
 <h3>fromMerged</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type"><a href="CustomId.html" title="class in io.github.kaktushose.jdac.definitions.interactions">CustomId</a></span>&nbsp;<span class="element-name">fromMerged</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;customId)</span></div>
+<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type"><a href="CustomId.html" title="class in io.github.kaktushose.jdac.definitions.interactions">CustomId</a></span>&nbsp;<span class="element-name">fromMerged</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;id)</span></div>
 <div class="block">Constructs a new <a href="CustomId.html" title="class in io.github.kaktushose.jdac.definitions.interactions"><code>CustomId</code></a> from the given String.</div>
 <dl class="notes">
 <dt>Parameters:</dt>
-<dd><code>customId</code> - the custom id String</dd>
+<dd><code>id</code> - the custom id String</dd>
 <dt>Returns:</dt>
 <dd>the <a href="CustomId.html" title="class in io.github.kaktushose.jdac.definitions.interactions"><code>CustomId</code></a></dd>
 </dl>
@@ -304,10 +394,11 @@ or the literal <code>independent</code>.</dd>
 </section>
 </li>
 <li>
-<section class="detail" id="independent(java.lang.String)">
+<section class="detail" id="independent(java.lang.String,java.lang.String)">
 <h3>independent</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type"><a href="CustomId.html" title="class in io.github.kaktushose.jdac.definitions.interactions">CustomId</a></span>&nbsp;<span class="element-name">independent</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;definitionId)</span></div>
+<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type"><a href="CustomId.html" title="class in io.github.kaktushose.jdac.definitions.interactions">CustomId</a></span>&nbsp;<span class="element-name">independent</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;definitionId,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;payload)</span></div>
 <div class="block">Constructs a new runtime-independent <a href="CustomId.html" title="class in io.github.kaktushose.jdac.definitions.interactions"><code>CustomId</code></a> from the given definition id.</div>
 <dl class="notes">
 <dt>Parameters:</dt>
@@ -319,15 +410,10 @@ or the literal <code>independent</code>.</dd>
 </section>
 </li>
 <li>
-<section class="detail" id="isInvalid(java.lang.String)">
-<h3>isInvalid</h3>
+<section class="detail" id="isValid(java.lang.String)">
+<h3>isValid</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type">boolean</span>&nbsp;<span class="element-name">isInvalid</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;customId)</span></div>
-<div class="block">Checks if the passed custom id <em>doesn't</em> conform to the defined format of jda-commands.</div>
-<dl class="notes">
-<dt>Returns:</dt>
-<dd><code>true</code> if the passed custom id <em>doesn't</em> conform to the jda-commands format</dd>
-</dl>
+<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type">boolean</span>&nbsp;<span class="element-name">isValid</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;id)</span></div>
 </div>
 </section>
 </li>
@@ -437,6 +523,19 @@ or the literal <code>independent</code>.</dd>
 <dl class="notes">
 <dt>Returns:</dt>
 <dd>the value of the <a href="#param-definitionId"><code>definitionId</code></a> record component</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="payload()">
+<h3>payload</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></span>&nbsp;<span class="element-name">payload</span>()</div>
+<div class="block">Returns the value of the <a href="#param-payload"><code>payload</code></a> record component.</div>
+<dl class="notes">
+<dt>Returns:</dt>
+<dd>the value of the <a href="#param-payload"><code>payload</code></a> record component</dd>
 </dl>
 </div>
 </section>

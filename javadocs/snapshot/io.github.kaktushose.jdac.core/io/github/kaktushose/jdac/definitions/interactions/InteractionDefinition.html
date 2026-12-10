@@ -150,7 +150,7 @@ extends <a href="../Definition.html" title="interface in io.github.kaktushose.jd
 <div class="col-second even-row-color method-summary-table method-summary-table-tab1"><code><a href="#createDefinitionId(java.lang.String,java.lang.String)" class="member-name-link">createDefinitionId</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;className,
  <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;methodName)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab1">
-<div class="block">Creates a definition id from the classname and method name</div>
+<div class="block">Creates a definition id from the classname and method name.</div>
 </div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab5"><code>default <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab5"><code><a href="#definitionId()" class="member-name-link">definitionId</a>()</code></div>
@@ -188,7 +188,8 @@ extends <a href="../Definition.html" title="interface in io.github.kaktushose.jd
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">static</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></span>&nbsp;<span class="element-name">createDefinitionId</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;className,
  <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;methodName)</span></div>
-<div class="block">Creates a definition id from the classname and method name</div>
+<div class="block">Creates a definition id from the classname and method name. This is the base64 of the hash of the classname
+and methodname.</div>
 <dl class="notes">
 <dt>Parameters:</dt>
 <dd><code>className</code> - the classname (<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Class.html#getName()" title="class or interface in java.lang" class="external-link"><code>Class.getName()</code></a> or <a href="../description/ClassDescription.html#name()"><code>ClassDescription.name()</code></a>)</dd>
@@ -204,11 +205,15 @@ extends <a href="../Definition.html" title="interface in io.github.kaktushose.jd
 <h3>definitionId</h3>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">default</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></span>&nbsp;<span class="element-name">definitionId</span>()</div>
-<div class="block">The id for this definition. For interaction definition this is the hash code of the full class name and method
-name combined.</div>
+<div class="block">The id for this definition. For interaction definition this is the base64 of the hash code consisting of the full class name and method
+name.</div>
 <dl class="notes">
-<dt>Specified by:</dt>
-<dd><code><a href="../Definition.html#definitionId()">definitionId</a></code>&nbsp;in interface&nbsp;<code><a href="../Definition.html" title="interface in io.github.kaktushose.jdac.definitions">Definition</a></code></dd>
+<dt>See Also:</dt>
+<dd>
+<ul class="tag-list-long">
+<li><a href="#createDefinitionId(java.lang.String,java.lang.String)"><code>createDefinitionId(String, String)</code></a></li>
+</ul>
+</dd>
 </dl>
 </div>
 </section>

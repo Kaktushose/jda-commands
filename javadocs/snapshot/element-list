@@ -16,6 +16,7 @@ io.github.kaktushose.jdac.definitions.interactions
 io.github.kaktushose.jdac.definitions.interactions.command
 io.github.kaktushose.jdac.definitions.interactions.component
 io.github.kaktushose.jdac.definitions.interactions.component.menu
+io.github.kaktushose.jdac.definitions.interactions.internal
 io.github.kaktushose.jdac.dispatching
 io.github.kaktushose.jdac.dispatching.adapter
 io.github.kaktushose.jdac.dispatching.adapter.internal

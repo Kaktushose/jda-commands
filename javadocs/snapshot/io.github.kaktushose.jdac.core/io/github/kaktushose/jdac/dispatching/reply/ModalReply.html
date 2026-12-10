@@ -64,7 +64,7 @@ loadScripts(document, 'script');</script>
 </li>
 <li><a href="#method-detail" tabindex="0">Method Details</a>
 <ol class="toc-list">
-<li><a href="#reply(java.lang.Class,java.lang.String,java.util.Collection,io.github.kaktushose.jdac.message.placeholder.Entry...)" tabindex="0">reply(Class, String, Collection, Entry...)</a></li>
+<li><a href="#reply(java.lang.Class,java.lang.String,java.util.Collection,java.lang.String,io.github.kaktushose.jdac.message.placeholder.Entry...)" tabindex="0">reply(Class, String, Collection, String, Entry...)</a></li>
 <li><a href="#resolver()" tabindex="0">resolver()</a></li>
 <li><a href="#resolveActionComponent(io.github.kaktushose.jdac.dispatching.reply.Component)" tabindex="0">resolveActionComponent(Component)</a></li>
 </ol>
@@ -115,9 +115,10 @@ loadScripts(document, 'script');</script>
 <div class="table-header col-second">Method</div>
 <div class="table-header col-last">Description</div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#reply(java.lang.Class,java.lang.String,java.util.Collection,io.github.kaktushose.jdac.message.placeholder.Entry...)" class="member-name-link">reply</a><wbr>(@Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Class.html" title="class or interface in java.lang" class="external-link">Class</a>&lt;?&gt;&nbsp;origin,
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#reply(java.lang.Class,java.lang.String,java.util.Collection,java.lang.String,io.github.kaktushose.jdac.message.placeholder.Entry...)" class="member-name-link">reply</a><wbr>(@Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Class.html" title="class or interface in java.lang" class="external-link">Class</a>&lt;?&gt;&nbsp;origin,
  <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;modal,
  <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Collection.html" title="class or interface in java.util" class="external-link">Collection</a>&lt;? extends <a href="https://docs.jda.wiki/net/dv8tion/jda/api/components/ModalTopLevelComponent.html" title="class or interface in net.dv8tion.jda.api.components" class="external-link">ModalTopLevelComponent</a>&gt;&nbsp;components,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;payload,
  <a href="../../message/placeholder/Entry.html" title="class in io.github.kaktushose.jdac.message.placeholder">Entry</a>...&nbsp;placeholders)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Acknowledgement of this event with a <a href="../../annotations/interactions/Modal.html" title="annotation interface in io.github.kaktushose.jdac.annotations.interactions"><code>Modal</code></a>.</div>
@@ -162,12 +163,13 @@ loadScripts(document, 'script');</script>
 <h2>Method Details</h2>
 <ul class="member-list">
 <li>
-<section class="detail" id="reply(java.lang.Class,java.lang.String,java.util.Collection,io.github.kaktushose.jdac.message.placeholder.Entry...)">
+<section class="detail" id="reply(java.lang.Class,java.lang.String,java.util.Collection,java.lang.String,io.github.kaktushose.jdac.message.placeholder.Entry...)">
 <h3>reply</h3>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">void</span>&nbsp;<span class="element-name">reply</span><wbr><span class="parameters">(@Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Class.html" title="class or interface in java.lang" class="external-link">Class</a>&lt;?&gt;&nbsp;origin,
  <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;modal,
  <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Collection.html" title="class or interface in java.util" class="external-link">Collection</a>&lt;? extends <a href="https://docs.jda.wiki/net/dv8tion/jda/api/components/ModalTopLevelComponent.html" title="class or interface in net.dv8tion.jda.api.components" class="external-link">ModalTopLevelComponent</a>&gt;&nbsp;components,
+ <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;payload,
  <a href="../../message/placeholder/Entry.html" title="class in io.github.kaktushose.jdac.message.placeholder">Entry</a>...&nbsp;placeholders)</span></div>
 <div class="block">Acknowledgement of this event with a <a href="../../annotations/interactions/Modal.html" title="annotation interface in io.github.kaktushose.jdac.annotations.interactions"><code>Modal</code></a>. This will open a popup on the target users Discord client.</div>
 <dl class="notes">

@@ -65,6 +65,7 @@ loadScripts(document, 'script');</script>
 <li><a href="#method-detail" tabindex="0">Method Details</a>
 <ol class="toc-list">
 <li><a href="#jdaEvent(java.lang.Class)" tabindex="0">jdaEvent(Class)</a></li>
+<li><a href="#payload()" tabindex="0">payload()</a></li>
 <li><a href="#deferReply(boolean)" tabindex="0">deferReply(boolean)</a></li>
 <li><a href="#deferEdit()" tabindex="0">deferEdit()</a></li>
 <li><a href="#removeComponents()" tabindex="0">removeComponents()</a></li>
@@ -151,25 +152,30 @@ loadScripts(document, 'script');</script>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Returns the underlying <a href="https://docs.jda.wiki/net/dv8tion/jda/api/events/interaction/component/GenericComponentInteractionCreateEvent.html" title="class or interface in net.dv8tion.jda.api.events.interaction.component" class="external-link"><code>GenericComponentInteractionCreateEvent</code></a> and casts it to the given type.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#removeComponents()" class="member-name-link">removeComponents</a>()</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#payload()" class="member-name-link">payload</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Returns the user-set <a href="../../../definitions/interactions/CustomId.html#payload()">custom id payload</a> of this interaction.</div>
+</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#removeComponents()" class="member-name-link">removeComponents</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Removes all components from the original message.</div>
 </div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.jda.wiki/net/dv8tion/jda/api/entities/Message.html" title="class or interface in net.dv8tion.jda.api.entities" class="external-link">Message</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#reply()" class="member-name-link">reply</a>()</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.jda.wiki/net/dv8tion/jda/api/entities/Message.html" title="class or interface in net.dv8tion.jda.api.entities" class="external-link">Message</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#reply()" class="member-name-link">reply</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">No-op acknowledgement of this event with the V2 Components of the original reply.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.jda.wiki/net/dv8tion/jda/api/entities/Message.html" title="class or interface in net.dv8tion.jda.api.entities" class="external-link">Message</a></code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#reply(net.dv8tion.jda.api.components.replacer.ComponentReplacer,io.github.kaktushose.jdac.message.placeholder.Entry...)" class="member-name-link">reply</a><wbr>(<a href="https://docs.jda.wiki/net/dv8tion/jda/api/components/replacer/ComponentReplacer.html" title="class or interface in net.dv8tion.jda.api.components.replacer" class="external-link">ComponentReplacer</a>&nbsp;replacer,
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.jda.wiki/net/dv8tion/jda/api/entities/Message.html" title="class or interface in net.dv8tion.jda.api.entities" class="external-link">Message</a></code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#reply(net.dv8tion.jda.api.components.replacer.ComponentReplacer,io.github.kaktushose.jdac.message.placeholder.Entry...)" class="member-name-link">reply</a><wbr>(<a href="https://docs.jda.wiki/net/dv8tion/jda/api/components/replacer/ComponentReplacer.html" title="class or interface in net.dv8tion.jda.api.components.replacer" class="external-link">ComponentReplacer</a>&nbsp;replacer,
  <a href="../../../message/placeholder/Entry.html" title="class in io.github.kaktushose.jdac.message.placeholder">Entry</a>...&nbsp;placeholder)</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Acknowledgement of this event with the V2 Components of the original reply.</div>
 </div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="../../reply/EditableConfigurableReply.html" title="class in io.github.kaktushose.jdac.dispatching.reply">EditableConfigurableReply</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#with()" class="member-name-link">with</a>()</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="../../reply/EditableConfigurableReply.html" title="class in io.github.kaktushose.jdac.dispatching.reply">EditableConfigurableReply</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#with()" class="member-name-link">with</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Entry point for configuring a reply.</div>
 </div>
 </div>
@@ -177,7 +183,7 @@ loadScripts(document, 'script');</script>
 </div>
 <div class="inherited-list">
 <h3 id="methods-inherited-from-class-io.github.kaktushose.jdac.dispatching.events.ModalReplyableEvent">Methods inherited from class&nbsp;<a href="../ModalReplyableEvent.html#method-summary" title="class in io.github.kaktushose.jdac.dispatching.events">ModalReplyableEvent</a></h3>
-<code><a href="../ModalReplyableEvent.html#replyModal(java.lang.Class,java.lang.String,java.util.Collection,io.github.kaktushose.jdac.message.placeholder.Entry...)" title="replyModal(Class, String, Collection, Entry...)">replyModal</a>, <a href="../ModalReplyableEvent.html#replyModal(java.lang.Class,java.lang.String,net.dv8tion.jda.api.components.ModalTopLevelComponent,io.github.kaktushose.jdac.message.placeholder.Entry...)" title="replyModal(Class, String, ModalTopLevelComponent, Entry...)">replyModal</a>, <a href="../ModalReplyableEvent.html#replyModal(java.lang.String,java.util.Collection,io.github.kaktushose.jdac.message.placeholder.Entry...)" title="replyModal(String, Collection, Entry...)">replyModal</a>, <a href="../ModalReplyableEvent.html#replyModal(java.lang.String,net.dv8tion.jda.api.components.ModalTopLevelComponent,io.github.kaktushose.jdac.message.placeholder.Entry...)" title="replyModal(String, ModalTopLevelComponent, Entry...)">replyModal</a></code></div>
+<code><a href="../ModalReplyableEvent.html#replyModal(java.lang.Class,java.lang.String,java.util.Collection,io.github.kaktushose.jdac.message.placeholder.Entry...)" title="replyModal(Class, String, Collection, Entry...)">replyModal</a>, <a href="../ModalReplyableEvent.html#replyModal(java.lang.Class,java.lang.String,java.util.Collection,java.lang.String,io.github.kaktushose.jdac.message.placeholder.Entry...)" title="replyModal(Class, String, Collection, String, Entry...)">replyModal</a>, <a href="../ModalReplyableEvent.html#replyModal(java.lang.Class,java.lang.String,net.dv8tion.jda.api.components.ModalTopLevelComponent,io.github.kaktushose.jdac.message.placeholder.Entry...)" title="replyModal(Class, String, ModalTopLevelComponent, Entry...)">replyModal</a>, <a href="../ModalReplyableEvent.html#replyModal(java.lang.Class,java.lang.String,net.dv8tion.jda.api.components.ModalTopLevelComponent,java.lang.String,io.github.kaktushose.jdac.message.placeholder.Entry...)" title="replyModal(Class, String, ModalTopLevelComponent, String, Entry...)">replyModal</a>, <a href="../ModalReplyableEvent.html#replyModal(java.lang.String,java.util.Collection,io.github.kaktushose.jdac.message.placeholder.Entry...)" title="replyModal(String, Collection, Entry...)">replyModal</a>, <a href="../ModalReplyableEvent.html#replyModal(java.lang.String,net.dv8tion.jda.api.components.ModalTopLevelComponent,io.github.kaktushose.jdac.message.placeholder.Entry...)" title="replyModal(String, ModalTopLevelComponent, Entry...)">replyModal</a></code></div>
 <div class="inherited-list">
 <h3 id="methods-inherited-from-class-io.github.kaktushose.jdac.dispatching.events.ReplyableEvent">Methods inherited from class&nbsp;<a href="../ReplyableEvent.html#method-summary" title="class in io.github.kaktushose.jdac.dispatching.events">ReplyableEvent</a></h3>
 <code><a href="../ReplyableEvent.html#deferReply()" title="deferReply()">deferReply</a>, <a href="../ReplyableEvent.html#embed(java.lang.String)" title="embed(String)">embed</a>, <a href="../ReplyableEvent.html#findEmbed(java.lang.String)" title="findEmbed(String)">findEmbed</a>, <a href="../ReplyableEvent.html#getButton(java.lang.Class,java.lang.String)" title="getButton(Class, String)">getButton</a>, <a href="../ReplyableEvent.html#getButton(java.lang.String)" title="getButton(String)">getButton</a>, <a href="../ReplyableEvent.html#getSelectMenu(java.lang.Class,java.lang.String)" title="getSelectMenu(Class, String)">getSelectMenu</a>, <a href="../ReplyableEvent.html#getSelectMenu(java.lang.String)" title="getSelectMenu(String)">getSelectMenu</a>, <a href="../ReplyableEvent.html#reply(java.lang.String,io.github.kaktushose.jdac.message.placeholder.Entry...)" title="reply(String, Entry...)">reply</a>, <a href="../ReplyableEvent.html#reply(java.util.Collection,io.github.kaktushose.jdac.message.placeholder.Entry...)" title="reply(Collection, Entry...)">reply</a>, <a href="../ReplyableEvent.html#reply(net.dv8tion.jda.api.components.MessageTopLevelComponent,io.github.kaktushose.jdac.message.placeholder.Entry...)" title="reply(MessageTopLevelComponent, Entry...)">reply</a>, <a href="../ReplyableEvent.html#reply(net.dv8tion.jda.api.entities.MessageEmbed,net.dv8tion.jda.api.entities.MessageEmbed...)" title="reply(MessageEmbed, MessageEmbed...)">reply</a>, <a href="../ReplyableEvent.html#reply(net.dv8tion.jda.api.utils.messages.MessageCreateData)" title="reply(MessageCreateData)">reply</a></code></div>
@@ -235,6 +241,19 @@ loadScripts(document, 'script');</script>
 <a href="https://docs.jda.wiki/net/dv8tion/jda/api/events/interaction/component/EntitySelectInteractionEvent.html" title="class or interface in net.dv8tion.jda.api.events.interaction.component" class="external-link"><code>EntitySelectInteractionEvent</code></a> or <a href="https://docs.jda.wiki/net/dv8tion/jda/api/events/interaction/component/StringSelectInteractionEvent.html" title="class or interface in net.dv8tion.jda.api.events.interaction.component" class="external-link"><code>StringSelectInteractionEvent</code></a></dd>
 <dt>Returns:</dt>
 <dd><a href="#jdaEvent(java.lang.Class)-type-param-T"><code>T</code></a> the event</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="payload()">
+<h3>payload</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></span>&nbsp;<span class="element-name">payload</span>()</div>
+<div class="block">Returns the user-set <a href="../../../definitions/interactions/CustomId.html#payload()">custom id payload</a> of this interaction.</div>
+<dl class="notes">
+<dt>Returns:</dt>
+<dd>the payload of the <a href="../../../definitions/interactions/CustomId.html" title="class in io.github.kaktushose.jdac.definitions.interactions"><code>CustomId</code></a></dd>
 </dl>
 </div>
 </section>

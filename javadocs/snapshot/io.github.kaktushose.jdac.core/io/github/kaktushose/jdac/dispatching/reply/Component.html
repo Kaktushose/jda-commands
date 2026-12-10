@@ -89,6 +89,7 @@ loadScripts(document, 'script');</script>
 <li><a href="#enabled(boolean)" tabindex="0">enabled(boolean)</a></li>
 <li><a href="#independent(boolean)" tabindex="0">independent(boolean)</a></li>
 <li><a href="#modify(java.util.function.Function)" tabindex="0">modify(Function)</a></li>
+<li><a href="#payload(java.lang.String)" tabindex="0">payload(String)</a></li>
 <li><a href="#getUniqueId()" tabindex="0">getUniqueId()</a></li>
 <li><a href="#withUniqueId(int)" tabindex="0">withUniqueId(int)</a></li>
 <li><a href="#asButton()" tabindex="0">asButton()</a></li>
@@ -98,6 +99,7 @@ loadScripts(document, 'script');</script>
 <li><a href="#isDisabled()" tabindex="0">isDisabled()</a></li>
 <li><a href="#withDisabled(boolean)" tabindex="0">withDisabled(boolean)</a></li>
 <li><a href="#getCustomId()" tabindex="0">getCustomId()</a></li>
+<li><a href="#payload()" tabindex="0">payload()</a></li>
 <li><a href="#enabled()" tabindex="0">enabled()</a></li>
 <li><a href="#independent()" tabindex="0">independent()</a></li>
 <li><a href="#name()" tabindex="0">name()</a></li>
@@ -329,7 +331,9 @@ public void onCommand(CommandEvent event, User user) {
 </div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getCustomId()" class="member-name-link">getCustomId</a>()</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Returns the <a href="../../definitions/interactions/CustomId.html#payload()">custom id payload</a> set by <a href="#payload(java.lang.String)"><code>payload(String)</code></a>.</div>
+</div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>int</code></div>
 <div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getUniqueId()" class="member-name-link">getUniqueId</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
@@ -382,6 +386,16 @@ public void onCommand(CommandEvent event, User user) {
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link">Optional</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Class.html" title="class or interface in java.lang" class="external-link">Class</a>&lt;?&gt;&gt;</code></div>
 <div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#origin()" class="member-name-link">origin</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#payload()" class="member-name-link">payload</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Returns the <a href="../../definitions/interactions/CustomId.html#payload()">custom id payload</a> set by <a href="#payload(java.lang.String)"><code>payload(String)</code></a>.</div>
+</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#type-param-S" title="type parameter in Component">S</a></code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#payload(java.lang.String)" class="member-name-link">payload</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;payload)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Allows to set a payload, that will be stored in the components' <a href="../../definitions/interactions/CustomId.html" title="class in io.github.kaktushose.jdac.definitions.interactions"><code>CustomId</code></a>.</div>
+</div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>protected <a href="../../message/placeholder/Entry.html" title="class in io.github.kaktushose.jdac.message.placeholder">Entry</a>[]</code></div>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#placeholder()" class="member-name-link">placeholder</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
@@ -780,6 +794,22 @@ shortly before the component is localized and then registered in the message</dd
 </section>
 </li>
 <li>
+<section class="detail" id="payload(java.lang.String)">
+<h3>payload</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="#type-param-S" title="type parameter in Component">S</a></span>&nbsp;<span class="element-name">payload</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;payload)</span></div>
+<div class="block"><p>Allows to set a payload, that will be stored in the components' <a href="../../definitions/interactions/CustomId.html" title="class in io.github.kaktushose.jdac.definitions.interactions"><code>CustomId</code></a>.
+Currently, with custom id version 2.0, this supports up to 64 characters.</p>
+<p>The payload can be retrieved using <a href="../events/interactions/ComponentEvent.html#payload()"><code>ComponentEvent.payload()</code></a>.</p>
+</div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>payload</code> - the string to set as the payload</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
 <section class="detail" id="getUniqueId()">
 <h3>getUniqueId</h3>
 <div class="horizontal-scroll">
@@ -902,9 +932,27 @@ shortly before the component is localized and then registered in the message</dd
 <h3>getCustomId</h3>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></span>&nbsp;<span class="element-name">getCustomId</span>()</div>
+<div class="block"><p>Returns the <a href="../../definitions/interactions/CustomId.html#payload()">custom id payload</a> set by <a href="#payload(java.lang.String)"><code>payload(String)</code></a>.</p>
+<p>Delegates to <a href="#payload()"><code>payload()</code></a>.</p>
+</div>
 <dl class="notes">
 <dt>Specified by:</dt>
 <dd><code><a href="https://docs.jda.wiki/net/dv8tion/jda/api/components/attribute/ICustomId.html#getCustomId()" title="class or interface in net.dv8tion.jda.api.components.attribute" class="external-link">getCustomId</a></code>&nbsp;in interface&nbsp;<code><a href="https://docs.jda.wiki/net/dv8tion/jda/api/components/attribute/ICustomId.html" title="class or interface in net.dv8tion.jda.api.components.attribute" class="external-link">ICustomId</a></code></dd>
+<dt>Returns:</dt>
+<dd>the payload</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="payload()">
+<h3>payload</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></span>&nbsp;<span class="element-name">payload</span>()</div>
+<div class="block">Returns the <a href="../../definitions/interactions/CustomId.html#payload()">custom id payload</a> set by <a href="#payload(java.lang.String)"><code>payload(String)</code></a>.</div>
+<dl class="notes">
+<dt>Returns:</dt>
+<dd>the payload</dd>
 </dl>
 </div>
 </section>
