@@ -3,7 +3,7 @@ name: Deploy GitHub Pages
 runs:
   using: "composite"
   steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@v7
       with:
         ref: "gh-pages"
     - name: Upload artifact
@@ -19,4 +19,4 @@ runs:
       uses: geekyeggo/delete-artifact@v6
       with:
         name: 'github-pages'
-    - uses: actions/checkout@v5 # checkout base branch again
+    - uses: actions/checkout@v7 # checkout base branch again
