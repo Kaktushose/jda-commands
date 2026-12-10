@@ -43,15 +43,14 @@ import static io.github.kaktushose.jdac.message.placeholder.Entry.entry;
 ///
 /// Only custom ids with runtime id set to `independent` are supported for version 1.
 ///
-///
 /// @param runtimeId    the id of the [`Runtime`]({@docRoot}/index.html#runtime-concept-heading) this custom id is bound to
 ///                     or the literal `independent`.
 /// @param definitionId the [InteractionDefinition#definitionId()]
 /// @param payload      a user-provided custom information, see [#payload()]
 ///
 public record CustomId(String runtimeId, String definitionId, String payload) {
-    private static final String PREFIX = "jdac";
     public static final long INDEPENDENT_ID = 0;
+    private static final String PREFIX = "jdac";
     private static final int CURRENT_VERSION = 2;
 
     public CustomId {
@@ -76,7 +75,8 @@ public record CustomId(String runtimeId, String definitionId, String payload) {
         int version = Integer.parseUnsignedInt(id.substring(4, 6));
         return switch (version) {
             case 2 -> parseV2(id);
-            default -> throw new IllegalArgumentException(JDACException.errorMessage("illegal-version", entry("ver", version)));
+            default ->
+                    throw new IllegalArgumentException(JDACException.errorMessage("illegal-version", entry("ver", version)));
         };
     }
 

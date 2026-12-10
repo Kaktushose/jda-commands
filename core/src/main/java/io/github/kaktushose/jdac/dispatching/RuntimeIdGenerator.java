@@ -1,14 +1,13 @@
 package io.github.kaktushose.jdac.dispatching;
 
-import org.jetbrains.annotations.ApiStatus;
-
+import io.github.kaktushose.jdac.definitions.interactions.internal.Base64Utils;
+import net.dv8tion.jda.api.JDA;
 import de.mkammerer.snowflakeid.SnowflakeIdGenerator;
 import de.mkammerer.snowflakeid.options.Options;
 import de.mkammerer.snowflakeid.structure.Structure;
 import de.mkammerer.snowflakeid.time.MonotonicTimeSource;
 import de.mkammerer.snowflakeid.time.TimeSource;
-import io.github.kaktushose.jdac.definitions.interactions.internal.Base64Utils;
-import net.dv8tion.jda.api.JDA;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.time.Instant;
 
