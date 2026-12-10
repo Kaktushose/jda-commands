@@ -1030,6 +1030,17 @@ You're not viewing the latest stable version.
 </li>
       
         <li class="md-nav__item">
+  <a href="#custom-id-payload" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom ID Payload
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#localization-and-emojis" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2278,6 +2289,30 @@ The label and other metadata of the button is passed to the annotation.
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">onButton</span><span class="p">(</span><span class="n">ComponentEvent</span><span class="w"> </span><span class="n">event</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">}</span>
 </span></code></pre></div>
 </div>
+<h2 id="custom-id-payload">Custom ID Payload<a class="headerlink" href="#custom-id-payload" title="Permanent link">&para;</a></h2>
+<p>Interactive components like buttons or select menus have a <code>custom_id</code> field with a maximum character length of <code>100</code>. 
+JDA-Commands uses this field to link your action components to the corresponding handlers. However, we don't need the entire 
+space, leaving room for custom payloads. </p>
+<p>This payload could be used to transfer basic information between component creation and handling. Because of 
+JDA-Commands' <a href="../../../start/runtime/">runtime architecture</a> you can just use private fields for sharing information.
+Although, if the component is handled in a different class than the one that sent it, you could use a payload to transfer
+data:</p>
+<div class="admonition example">
+<p class="admonition-title">Sending Payload</p>
+<div class="language-java highlight"><span class="filename">Command.java</span><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nd">@Command</span><span class="p">(</span><span class="s">"greet"</span><span class="p">)</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">onCommand</span><span class="p">(</span><span class="n">CommandEvent</span><span class="w"> </span><span class="n">event</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="n">event</span><span class="p">.</span><span class="na">with</span><span class="p">().</span><span class="na">components</span><span class="p">(</span><span class="n">Component</span><span class="p">.</span><span class="na">button</span><span class="p">(</span><span class="n">Button</span><span class="p">.</span><span class="na">class</span><span class="p">,</span><span class="w"> </span><span class="s">"onButton"</span><span class="p">).</span><span class="na">payload</span><span class="p">(</span><span class="s">"My custom payload"</span><span class="p">)).</span><span class="na">reply</span><span class="p">(</span><span class="s">"Hello World!"</span><span class="p">);</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="p">}</span>
+</span></code></pre></div>
+</div>
+<div class="admonition example">
+<p class="admonition-title">Receiving Payload</p>
+<div class="language-java highlight"><span class="filename">Button.java</span><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nd">@Button</span><span class="p">(</span><span class="s">"Press me!"</span><span class="p">)</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">onButton</span><span class="p">(</span><span class="n">ComponentEvent</span><span class="w"> </span><span class="n">event</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="n">event</span><span class="p">.</span><span class="na">reply</span><span class="p">(</span><span class="n">event</span><span class="p">.</span><span class="na">payload</span><span class="p">());</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="p">}</span><span class="w">    </span>
+</span></code></pre></div>
+</div>
 <h2 id="localization-and-emojis">Localization and Emojis<a class="headerlink" href="#localization-and-emojis" title="Permanent link">&para;</a></h2>
 <p>To avoid hardcoded values, all string values of an annotation can be replaced by a localization key as supported by the
 current used <a href="../../../message/localization/">Localization System</a>.</p>
@@ -2286,8 +2321,8 @@ For more information on how to use placeholders please visit <a href="../../../m
 <p>Also take a look at the general <a href="../../../message/overview/">message resolution documentation</a>.</p>
 <div class="admonition example">
 <p class="admonition-title">Example (with Fluava)</p>
-<div class="language-java highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nd">@Button</span><span class="p">(</span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"my.localization.key"</span><span class="p">,</span><span class="w"> </span><span class="n">style</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ButtonStyle</span><span class="p">.</span><span class="na">DANGER</span><span class="p">,</span><span class="w"> </span><span class="n">link</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"{ $jdac_link }"</span><span class="p">)</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">onButton</span><span class="p">(</span><span class="n">ComponentEvent</span><span class="w"> </span><span class="n">event</span><span class="p">)</span><span class="w"> </span><span class="p">{...}</span>
+<div class="language-java highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nd">@Button</span><span class="p">(</span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"my.localization.key"</span><span class="p">,</span><span class="w"> </span><span class="n">style</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ButtonStyle</span><span class="p">.</span><span class="na">DANGER</span><span class="p">,</span><span class="w"> </span><span class="n">link</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"{ $jdac_link }"</span><span class="p">)</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">onButton</span><span class="p">(</span><span class="n">ComponentEvent</span><span class="w"> </span><span class="n">event</span><span class="p">)</span><span class="w"> </span><span class="p">{...}</span>
 </span></code></pre></div>
 </div>
 <div class="admonition warning">
