@@ -64,6 +64,32 @@ When using input components, such as a text input or select menu, you can access
     }
     ```
 
+## Custom ID Payload
+Modals have a `custom_id` field with a maximum character length of `100`.
+JDA-Commands uses this field to link your Modals to the corresponding handlers. However, we don't need the entire
+space, leaving room for custom payloads.
+
+This payload could be used to transfer basic information between Modal creation and handling. Because of
+JDA-Commands' [runtime architecture](../start/runtime.md) you can just use private fields for sharing information.
+Although, if the Modal is handled in a different class than the one that sent it, you could use a payload to transfer
+data:
+
+!!! example "Sending Payload"
+    ```java  title="Command.java"
+    @Command("greet")
+    public void onCommand(CommandEvent event) {
+        event.replyModal(Modal.class, "onModal", TextDisplay.of("Hello World"), "My custom payload");
+    }
+    ```
+
+!!! example "Receiving Payload" 
+    ```java title="Modal.java"
+    @Modal("My Modal")
+    public void onModal(ModalEvent event) {
+        event.reply(event.payload());
+    }    
+    ```
+
 ## Localization and Placeholders
 To avoid hardcoded values, all string values can be replaced by a localization key as supported by the
 current used [Localization System](../message/localization.md).
