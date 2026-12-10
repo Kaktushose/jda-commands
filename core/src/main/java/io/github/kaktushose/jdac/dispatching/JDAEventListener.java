@@ -7,6 +7,8 @@ import io.github.kaktushose.jdac.internal.logging.JDACLogger;
 import io.github.kaktushose.jdac.property.JDACIntrospection;
 import io.github.kaktushose.jdac.property.JDACProperty;
 import io.github.kaktushose.jdac.property.internal.JDACIntrospectionImpl;
+import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.events.interaction.GenericInteractionCreateEvent;
 import net.dv8tion.jda.api.events.interaction.command.CommandAutoCompleteInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.GenericContextInteractionEvent;
@@ -19,7 +21,6 @@ import org.jetbrains.annotations.ApiStatus;
 import org.slf4j.Logger;
 
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /// Handles incoming [GenericInteractionCreateEvent]s and maps them to their corresponding [Runtime], creating new ones if needed.
@@ -28,6 +29,11 @@ public final class JDAEventListener extends ListenerAdapter {
 
     private static final Logger log = JDACLogger.getLogger(JDAEventListener.class);
     private final Map<String, Runtime> runtimes = new ConcurrentHashMap<>();
+    private final RuntimeIdGenerator generator;
+
+    public JDAEventListener(JDA jda) {
+        this.generator = new RuntimeIdGenerator(jda.getShardInfo());
+    }
 
     @Override
     @SubscribeEvent
@@ -39,17 +45,17 @@ public final class JDAEventListener extends ListenerAdapter {
             // always create new one for command events (starter)
             case SlashCommandInteractionEvent _, GenericContextInteractionEvent<?> _,
                  CommandAutoCompleteInteractionEvent _ ->
-                    runtimes.compute(UUID.randomUUID().toString(), (id, _) -> Runtime.startNew(id, introspection, jdaEvent.getJDA()));
+                    runtimes.compute(generator.next(), (id, _) -> Runtime.startNew(id, introspection, jdaEvent.getJDA()));
             // check events with custom id (components or modals)
             case ICustomIdInteraction interaction -> {
-                if (CustomId.isInvalid(interaction.getCustomId())) {
+                if (!CustomId.isValid(interaction.getCustomId())) {
                     yield null;
                 }
                 CustomId customId = CustomId.fromMerged(interaction.getCustomId());
                 if (customId.isBound()) {
                     yield runtimes.get(customId.runtimeId());
                 }
-                yield runtimes.compute(UUID.randomUUID().toString(), (id, _) -> Runtime.startNew(id, introspection, jdaEvent.getJDA()));
+                yield runtimes.compute(generator.next(), (id, _) -> Runtime.startNew(id, introspection, jdaEvent.getJDA()));
             }
             default -> null;
         };
@@ -60,7 +66,7 @@ public final class JDAEventListener extends ListenerAdapter {
             return;
         }
 
-        if (!(jdaEvent instanceof GenericComponentInteractionCreateEvent componentEvent && !CustomId.isInvalid(componentEvent.getComponentId()))) {
+        if (!(jdaEvent instanceof GenericComponentInteractionCreateEvent componentEvent && CustomId.isValid(componentEvent.getComponentId()))) {
             log.debug("Received unknown event: {}", jdaEvent);
             return;
         }

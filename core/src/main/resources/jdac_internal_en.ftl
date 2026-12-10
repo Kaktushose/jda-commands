@@ -50,6 +50,7 @@ null-member-context-command = Member for context command is null (not executed i
 emoji-not-loadable-from-resource = An error occoured while loading emoji called { $name } from resources at { $path }.
 default-msg-not-in-bundle = No messages could be found for key { $key }, searched in bundle 'jdac' and 'jdac_default'
 provider-invocation-failed = Execution of provider method "{ $class }#{ $method }" failed.
+class-loading-failed = Failed to load classes.
 
 # Invalid Declaration
 command-name-length = Invalid command name "{ $name }" for slash command "{ $method }". Slash commands can only have up to 3 labels.
@@ -138,6 +139,11 @@ outside-event-handler = This method cannot be used outside outside of an event h
 invalid-runtime-id = Invalid runtime id! Must either be a UUID or "independent".
 invalid-custom-id = Provided custom id is invalid.
 independent-runtime-id = Provided custom id is runtime-independent.
+customid-payload-too-long =
+    The provided custom id payload is too long.
+    The payload is { $length } characters long, but only up to 64 characters are supported.
+illegal-version = The version { $ver } isn't supported.
+v1-not-independent = For custom id version 1, only independent ids are supported.
 
 # ConfigurableReply
 modal-as-component = Modals cannot be attached as components! "{ $method }" is a modal method! You have to reply with "ModalReplyableEvent#replyModal".

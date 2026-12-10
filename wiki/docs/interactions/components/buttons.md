@@ -43,6 +43,32 @@ Buttons that have a link cannot be executed, but they are still defined like nor
     public void onButton(ComponentEvent event) { }
     ```
 
+## Custom ID Payload
+Interactive components like buttons or select menus have a `custom_id` field with a maximum character length of `100`. 
+JDA-Commands uses this field to link your action components to the corresponding handlers. However, we don't need the entire 
+space, leaving room for custom payloads. 
+
+This payload could be used to transfer basic information between component creation and handling. Because of 
+JDA-Commands' [runtime architecture](../../start/runtime.md) you can just use private fields for sharing information.
+Although, if the component is handled in a different class than the one that sent it, you could use a payload to transfer
+data:
+
+!!! example "Sending Payload"
+    ```java  title="Command.java"
+    @Command("greet")
+    public void onCommand(CommandEvent event) {
+        event.with().components(Component.button(Button.class, "onButton").payload("My custom payload")).reply("Hello World!");
+    }
+    ```
+
+!!! example "Receiving Payload" 
+    ```java title="Button.java"
+    @Button("Press me!")
+    public void onButton(ComponentEvent event) {
+        event.reply(event.payload());
+    }    
+    ```
+
 ## Localization and Emojis
 To avoid hardcoded values, all string values of an annotation can be replaced by a localization key as supported by the
 current used [Localization System](../../message/localization.md).
