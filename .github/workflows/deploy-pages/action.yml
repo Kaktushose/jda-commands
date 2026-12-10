@@ -10,6 +10,9 @@ runs:
       uses: actions/upload-pages-artifact@v5
       with:
         path: .
+    - name: Wait for artifact availability
+      run: sleep 10
+      shell: bash
     - name: Deploy to GitHub Pages
       uses: actions/deploy-pages@v5
     - name: Delete artifact
