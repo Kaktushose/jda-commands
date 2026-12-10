@@ -14,7 +14,6 @@ import io.github.kaktushose.jdac.embeds.EmbedConfig;
 import io.github.kaktushose.jdac.embeds.EmbedDataSource;
 import io.github.kaktushose.jdac.embeds.internal.Embeds;
 import io.github.kaktushose.jdac.exceptions.internal.JDACException;
-import io.github.kaktushose.jdac.property.internal.IntrospectionEventManager;
 import io.github.kaktushose.jdac.internal.JDAContext;
 import io.github.kaktushose.jdac.internal.logging.JDACLogger;
 import io.github.kaktushose.jdac.internal.register.CommandUpdater;
@@ -23,6 +22,7 @@ import io.github.kaktushose.jdac.property.JDACProperty;
 import io.github.kaktushose.jdac.property.JDACScope;
 import io.github.kaktushose.jdac.property.events.FrameworkShutdownEvent;
 import io.github.kaktushose.jdac.property.events.FrameworkStartEvent;
+import io.github.kaktushose.jdac.property.internal.IntrospectionEventManager;
 import io.github.kaktushose.jdac.property.internal.JDACInternalProperties;
 import io.github.kaktushose.jdac.property.internal.JDACIntrospectionImpl;
 import io.github.kaktushose.jdac.property.internal.extension.Extensions;
@@ -44,8 +44,6 @@ import static io.github.kaktushose.jdac.property.JDACProperty.LOCALIZE_COMMANDS;
 /// Instances of this class can be created by using one of the "start" or "builder" methods.
 public final class JDACommands {
     private static final Logger log = JDACLogger.getLogger(JDACommands.class);
-
-    private final JDAEventListener jdaEventListener;
     private final CommandUpdater updater;
     private final JDACIntrospectionImpl introspection;
 
@@ -64,8 +62,6 @@ public final class JDACommands {
                 introspection.get(JDACInternalProperties.INTERACTION_REGISTRY),
                 introspection.get(LOCALIZE_COMMANDS) ? introspection.get(LOCALIZATION_FUNCTION) : (_) -> Map.of()
         );
-
-        this.jdaEventListener = new JDAEventListener();
     }
 
     /// Creates a new JDACommands instance and starts the frameworks, including scanning the classpath for annotated classes.
@@ -115,7 +111,7 @@ public final class JDACommands {
             introspection.get(JDACInternalProperties.INTERACTION_REGISTRY).index(classFinder.search(Interaction.class), introspection.get(JDACProperty.GLOBAL_COMMAND_CONFIG));
             updater.updateAllCommands();
 
-            introspection.get(JDACInternalProperties.JDA_CONTEXT).performTask(it -> it.addEventListener(jdaEventListener), false);
+            introspection.get(JDACInternalProperties.JDA_CONTEXT).performTask(jda -> jda.addEventListener(new JDAEventListener(jda)), false);
 
             log.debug("Run Extension#onStart()");
             extensions.callOnStart(this);
@@ -136,7 +132,14 @@ public final class JDACommands {
 
         JDAContext jdaContext = introspection.get(JDACInternalProperties.JDA_CONTEXT);
 
-        jdaContext.performTask(jda -> jda.removeEventListener(jdaEventListener), false);
+        jdaContext.performTask(jda -> {
+            List<Object> toUnregister = jda.getRegisteredListeners()
+                    .stream()
+                    .filter(o -> o.getClass().equals(JDAEventListener.class))
+                    .toList();
+            jda.removeEventListener(toUnregister);
+
+        }, false);
 
         if (introspection.get(JDACProperty.SHUTDOWN_JDA)) {
             jdaContext.shutdown();
@@ -161,12 +164,15 @@ public final class JDACommands {
     /// The button will be [`Runtime`]({@docRoot}/index.html#runtime-concept-heading) independent.
     /// This may be useful if you want to send a message without using the framework.
     ///
+    /// The [custom id payload][CustomId#payload()] will be set to an empty string.
+    ///
     /// @param button the name of the button in the format `FullClassNameWithPackage.method``
     /// @return the JDA [Button]
+    @Deprecated(forRemoval = true)
     public Button getButton(Class<?> origin, String button) {
         var id = String.valueOf((origin.getName() + button).hashCode());
         var definition = introspection.get(JDACInternalProperties.INTERACTION_REGISTRY).find(ButtonDefinition.class, false, it -> it.definitionId().equals(id));
-        return definition.toJDAEntity(CustomId.independent(definition.definitionId()));
+        return definition.toJDAEntity(CustomId.independent(definition.definitionId(), ""));
     }
 
     /// Gets a [StringMenu] or [EntityMenu] based on the method name and the given class and transforms it
@@ -175,13 +181,16 @@ public final class JDACommands {
     /// The select menu will be [`Runtime`]({@docRoot}/index.html#runtime-concept-heading) independent.
     /// This may be useful if you want to send a component without using the framework.
     ///
+    /// The [custom id payload][CustomId#payload()] will be set to an empty string.
+    ///
     /// @param origin the [Class] of the method
     /// @param menu   the name of the button in the format `FullClassNameWithPackage.method``
     /// @return the JDA [SelectMenu]
+    @Deprecated(forRemoval = true)
     public SelectMenu getSelectMenu(Class<?> origin, String menu) {
         var id = String.valueOf((origin.getName() + menu).hashCode());
         var definition = introspection.get(JDACInternalProperties.INTERACTION_REGISTRY).find(SelectMenuDefinition.class, false, it -> it.definitionId().equals(id));
-        return (SelectMenu) definition.toJDAEntity(CustomId.independent(definition.definitionId()));
+        return (SelectMenu) definition.toJDAEntity(CustomId.independent(definition.definitionId(), "payload"));
     }
 
     /// Gets an [Embed] based on the given name.

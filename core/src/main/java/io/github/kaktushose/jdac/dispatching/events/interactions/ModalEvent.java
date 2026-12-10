@@ -1,5 +1,6 @@
 package io.github.kaktushose.jdac.dispatching.events.interactions;
 
+import io.github.kaktushose.jdac.definitions.interactions.CustomId;
 import io.github.kaktushose.jdac.dispatching.events.Event;
 import io.github.kaktushose.jdac.dispatching.events.ReplyableEvent;
 import io.github.kaktushose.jdac.message.placeholder.Entry;
@@ -20,6 +21,13 @@ import java.util.Objects;
 /// @see Event
 /// @see ReplyableEvent
 public final class ModalEvent extends ReplyableEvent<ModalInteractionEvent> {
+
+    /// Returns the user-set [custom id payload][CustomId#payload()] of this interaction.
+    ///
+    /// @return the payload of the [CustomId]
+    public String payload() {
+        return CustomId.fromMerged(jdaEvent().getCustomId()).payload();
+    }
 
     @Override
     public void deferReply(boolean ephemeral) {

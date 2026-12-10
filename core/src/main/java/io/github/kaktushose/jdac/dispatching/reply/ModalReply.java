@@ -40,6 +40,7 @@ public final class ModalReply extends ActionComponentResolver {
             @Nullable Class<?> origin,
             String modal,
             Collection<? extends ModalTopLevelComponent> components,
+            String payload,
             Entry... placeholders
     ) {
         if (!(scopedJdaEvent() instanceof IModalCallback callback)) {
@@ -67,6 +68,6 @@ public final class ModalReply extends ActionComponentResolver {
         );
 
         log.debug("Replying to interaction \"{}\" with Modal: \"{}\". [Runtime={}]", definition.displayName(), modalDefinition.displayName(), scopedRuntime().id());
-        callback.replyModal(modalDefinition.toJDAEntity(new CustomId(scopedRuntime().id(), definitionId))).complete();
+        callback.replyModal(modalDefinition.toJDAEntity(new CustomId(scopedRuntime().id(), definitionId, payload))).complete();
     }
 }
