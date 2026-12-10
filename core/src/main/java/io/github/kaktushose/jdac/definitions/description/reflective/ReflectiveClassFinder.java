@@ -7,6 +7,7 @@ import org.jetbrains.annotations.ApiStatus;
 
 import java.lang.annotation.Annotation;
 import java.util.SequencedCollection;
+import java.util.stream.Collectors;
 
 @ApiStatus.Internal
 public class ReflectiveClassFinder implements ClassFinder {
@@ -20,12 +21,20 @@ public class ReflectiveClassFinder implements ClassFinder {
     @Override
     public SequencedCollection<Class<?>> search(Class<? extends Annotation> annotationClass) {
         try (ScanResult result = new ClassGraph()
+                .enableClasspath()
+                .enableNonSystemModules()
                 .acceptPackages(packages)
                 .enableAnnotationInfo()
                 .enableClassInfo()
                 .scan()) {
-            return result.getClassesWithAnnotation(annotationClass)
-                    .loadClasses();
+            return result.getClassesWithAnnotation(annotationClass).stream()
+                    .map(it -> {
+                        try {
+                            return Class.forName(it.getName(), false, getClass().getClassLoader());
+                        } catch (ClassNotFoundException e) {
+                            throw new RuntimeException(e);
+                        }
+                    }).collect(Collectors.toUnmodifiableList());
         }
     }
 }
