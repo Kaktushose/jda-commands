@@ -122,6 +122,16 @@ class OptionDataTest {
     }
 
     @Test
+    void optionData_withAnnotatedOptionalType_shouldStayOptional() {
+        assertTrue(optionData("annotatedOptional").optional());
+    }
+
+    @Test
+    void optionData_withAnnotatedRequiredType_shouldStayRequired() {
+        assertFalse(optionData("annotatedRequired").optional());
+    }
+
+    @Test
     void optionData_withNoExplicitType_shouldInferCorrectType() {
         ScopedValue.where(JDACIntrospectionImpl.INTROSPECTION, TestHelpers.INTROSPECTION).run(() -> {
             Validators validators = new Validators(Map.of());
@@ -268,6 +278,14 @@ class OptionDataTest {
 
         @Command("optional")
         public void optional(CommandEvent event, Optional<String> optional) {
+        }
+
+        @Command("annotatedOptional")
+        public void annotatedOptional(CommandEvent event, @Param("description") Optional<String> optional) {
+        }
+
+        @Command("annotatedRequired")
+        public void annotatedRequired(CommandEvent event, @Param("description") String value) {
         }
 
         @Command("camelCase")

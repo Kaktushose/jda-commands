@@ -8,14 +8,17 @@ import io.github.kaktushose.jdac.definitions.description.ClassDescription;
 import io.github.kaktushose.jdac.definitions.description.MethodDescription;
 import io.github.kaktushose.jdac.definitions.description.ParameterDescription;
 import io.github.kaktushose.jdac.definitions.features.internal.Invokable;
+import io.github.kaktushose.jdac.definitions.interactions.AutoCompleteDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionDefinition;
 import io.github.kaktushose.jdac.definitions.interactions.MethodBuildContext;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition;
 import io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent;
+import io.github.kaktushose.jdac.embeds.error.ErrorMessageFactory;
 import io.github.kaktushose.jdac.embeds.error.ErrorMessageFactory.ErrorContext;
 import io.github.kaktushose.jdac.exceptions.InternalException;
 import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
 import io.github.kaktushose.jdac.exceptions.internal.JDACException;
+import io.github.kaktushose.jdac.internal.logging.JDACLogger;
 import io.github.kaktushose.jdac.message.emoji.EmojiSource;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
@@ -24,16 +27,19 @@ import net.dv8tion.jda.api.entities.detached.IDetachableEntity;
 import net.dv8tion.jda.api.entities.emoji.ApplicationEmoji;
 import net.dv8tion.jda.api.events.interaction.GenericInteractionCreateEvent;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
+import net.dv8tion.jda.api.interactions.InteractionHook;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.utils.Result;
 import net.dv8tion.jda.api.utils.messages.MessageCreateBuilder;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.*;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static dev.goldmensch.fluava.Bundle.log;
 import static io.github.kaktushose.jdac.message.placeholder.Entry.entry;
@@ -102,6 +108,91 @@ public final class Helpers {
         }
     }
 
+    /// Checks that a [dynamic][io.github.kaktushose.jdac.annotations.interactions.Command#dynamic()] command doesn't
+    /// define a name or a description.
+    ///
+    /// @param clazz   the [ClassDescription] declaring the method
+    /// @param method  the [MethodDescription] of the command
+    /// @param command the [io.github.kaktushose.jdac.annotations.interactions.Command] annotation of the method
+    /// @throws InvalidDeclarationException if a dynamic command defines a name or a description
+    public static void checkDynamic(ClassDescription clazz, MethodDescription method, io.github.kaktushose.jdac.annotations.interactions.Command command) {
+        if (command.dynamic() && (!command.value().isEmpty() || !command.desc().equals("N/A"))) {
+            throw new InvalidDeclarationException("dynamic-command-signature", entry("method", methodName(clazz, method)));
+        }
+    }
+
+    /// Checks that the given name of a slash command has at most three labels, the maximum sub command groups and sub
+    /// commands allow.
+    ///
+    /// @param name   the full name of the command
+    /// @param method the name of the method defining the command, used in the error message
+    /// @throws InvalidDeclarationException if the name has more than three labels
+    public static void checkCommandName(String name, String method) {
+        if (name.split(" ").length > 3) {
+            throw new InvalidDeclarationException("command-name-length", entry("name", name), entry("method", method));
+        }
+    }
+
+    /// The name of a method in the form `Class.method`, as used in error messages and as display name of commands
+    /// without a signature.
+    ///
+    /// @param clazz  the [ClassDescription] declaring the method
+    /// @param method the [MethodDescription]
+    /// @return the name of the method
+    public static String methodName(ClassDescription clazz, MethodDescription method) {
+        return "%s.%s".formatted(clazz.name(), method.name());
+    }
+
+    /// Finds the [AutoCompleteDefinition] handling an option of a slash command. Only auto completes with a rule naming
+    /// the command, a prefix of it or the method are considered. Of those, the one with a rule naming the option is
+    /// chosen, otherwise the first one with a rule for all options.
+    ///
+    /// @param autoCompletes the [AutoCompleteDefinition]s to search
+    /// @param command       the full name of the command or an empty [String] if it has no signature
+    /// @param method        the name of the method defining the command
+    /// @param option        the name of the option
+    /// @param displayName   the name of the command used in the error message
+    /// @return the [AutoCompleteDefinition] or `null` if none or more than one handle the option
+    @Nullable public static AutoCompleteDefinition findAutoComplete(Collection<AutoCompleteDefinition> autoCompletes,
+                                                          String command,
+                                                          String method,
+                                                          String option,
+                                                          String displayName) {
+        var candidates = autoCompletes.stream()
+                .filter(definition -> definition.rules().stream()
+                        .map(AutoCompleteDefinition.AutoCompleteRule::command)
+                        .anyMatch(it -> (!command.isEmpty() && command.startsWith(it)) || it.equals(method))
+                ).toList();
+        var possibleAutoCompletes = candidates.stream()
+                .filter(definition -> definition.rules().stream()
+                        .flatMap(rule -> rule.options().stream())
+                        .anyMatch(it -> it.equals(option))
+                ).toList();
+        if (possibleAutoCompletes.size() > 1) {
+            JDACLogger.getLogger(Helpers.class).error(JDACException.errorMessage("multiple-autocomplete",
+                    entry("name", option),
+                    entry("command", displayName),
+                    entry("possibleAutoCompletes", possibleAutoCompletes.stream().map(AutoCompleteDefinition::displayName).collect(Collectors.joining("\n     -> "))
+                    )));
+            return null;
+        }
+        if (possibleAutoCompletes.isEmpty()) {
+            return candidates.stream()
+                    .filter(definition -> definition.rules().stream()
+                            .anyMatch(rule -> rule.options().isEmpty())
+                    ).findFirst().orElse(null);
+        }
+        return possibleAutoCompletes.getFirst();
+    }
+
+    /// The exception thrown when a dynamic command is transformed without a signature.
+    ///
+    /// @param definition the [CommandDefinition] without a signature
+    /// @return the [IllegalStateException]
+    public static IllegalStateException missingSignature(CommandDefinition definition) {
+        return new IllegalStateException("Dynamic command %s has no signature".formatted(definition.displayName()));
+    }
+
     public static void checkSignatureUserContext(MethodDescription method) {
         var parameters = method.parameters().stream()
                 .map(ParameterDescription::type)
@@ -147,6 +238,25 @@ public final class Helpers {
                 entry("class", definition.classDescription().name()),
                 entry("method", definition.methodDescription().name())
         );
+    }
+
+    /// Sends the [timed out message][ErrorMessageFactory#getTimedOutComponentMessage(GenericInteractionCreateEvent)]
+    /// for an interaction that can't be executed. The interaction must already be acknowledged.
+    ///
+    /// @param event       the [GenericInteractionCreateEvent] of the interaction
+    /// @param hook        the [InteractionHook] of the interaction
+    /// @param factory     the [ErrorMessageFactory] to use
+    /// @param replyConfig the [InteractionDefinition.ReplyConfig] to use
+    public static void sendTimedOutMessage(GenericInteractionCreateEvent event, InteractionHook hook,
+                                           ErrorMessageFactory factory, InteractionDefinition.ReplyConfig replyConfig) {
+        hook.setEphemeral(true)
+                .sendMessage(new MessageCreateBuilder()
+                        .useComponentsV2()
+                        .setComponents(factory.getTimedOutComponentMessage(event))
+                        .build())
+                .setSuppressedNotifications(replyConfig.silent())
+                .setAllowedMentions(replyConfig.allowedMentions())
+                .queue();
     }
 
     public static boolean isValidWithoutComponents(Message message) {
@@ -215,6 +325,17 @@ public final class Helpers {
     }
 
     public static ErrorContext errorContext(GenericInteractionCreateEvent event, InteractionDefinition definition) {
+        return errorContext(event, definition, null);
+    }
+
+    /// Creates an [ErrorContext] for an option read with
+    /// [io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent#option(String, Class)].
+    ///
+    /// @param event      the [GenericInteractionCreateEvent] in whose execution the error occurred
+    /// @param definition the [InteractionDefinition] of the interaction
+    /// @param option     the name of the option or `null` if the error isn't about such an option
+    /// @return the [ErrorContext]
+    public static ErrorContext errorContext(GenericInteractionCreateEvent event, InteractionDefinition definition, @Nullable String option) {
         return new ErrorContext() {
 
             @Override
@@ -225,6 +346,11 @@ public final class Helpers {
             @Override
             public InteractionDefinition definition() {
                 return definition;
+            }
+
+            @Override
+            public @Nullable String option() {
+                return option;
             }
         };
     }

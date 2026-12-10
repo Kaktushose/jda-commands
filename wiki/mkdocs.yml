@@ -122,6 +122,7 @@ nav:
         - Context Commands: interactions/commands/context.md
         - Command Config: interactions/commands/config.md
         - Localization: interactions/commands/localization.md
+        - Runtime Commands: interactions/commands/runtime.md
       - Components:
         - Buttons: interactions/components/buttons.md
         - Select Menus: interactions/components/menus.md

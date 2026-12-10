@@ -1,7 +1,6 @@
 package io.github.kaktushose.jdac.dispatching;
 
 import io.github.kaktushose.jdac.definitions.interactions.CustomId;
-import io.github.kaktushose.jdac.definitions.interactions.InteractionDefinition.ReplyConfig;
 import io.github.kaktushose.jdac.internal.Helpers;
 import io.github.kaktushose.jdac.internal.logging.JDACLogger;
 import io.github.kaktushose.jdac.property.JDACIntrospection;
@@ -71,14 +70,12 @@ public final class JDAEventListener extends ListenerAdapter {
             componentEvent.deferReply(true).queue();
         }
 
-        ReplyConfig replyConfig = introspection.get(JDACProperty.GLOBAL_REPLY_CONFIG);
-        componentEvent.getHook()
-                .sendMessageComponents(introspection.get(JDACProperty.ERROR_MESSAGE_FACTORY).getTimedOutComponentMessage(jdaEvent))
-                .useComponentsV2()
-                .setEphemeral(true)
-                .setSuppressedNotifications(replyConfig.silent())
-                .setAllowedMentions(replyConfig.allowedMentions())
-                .queue();
+        Helpers.sendTimedOutMessage(
+                jdaEvent,
+                componentEvent.getHook(),
+                introspection.get(JDACProperty.ERROR_MESSAGE_FACTORY),
+                introspection.get(JDACProperty.GLOBAL_REPLY_CONFIG)
+        );
     }
 
     private void checkRuntimesAlive() {

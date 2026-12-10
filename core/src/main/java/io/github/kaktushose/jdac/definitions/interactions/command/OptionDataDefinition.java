@@ -170,7 +170,7 @@ public record OptionDataDefinition(
             Param annotation = param.get();
             name = annotation.name().isEmpty() ? name : annotation.name();
             description = annotation.value().isEmpty() ? description : annotation.value();
-            isOptional = annotation.optional();
+            isOptional = isOptional || annotation.optional();
             if (annotation.type() != OptionType.UNKNOWN) {
                 optionType = annotation.type();
             }

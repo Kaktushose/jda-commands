@@ -43,7 +43,7 @@ public final class SlashCommandInvocation extends CommandInvocation<SlashCommand
         }
 
         public static OptionMapping integer(Integer value) {
-            return mapping(OptionType.INTEGER, OptionMapping::getAsInt, value);
+            return mapping(OptionType.INTEGER, OptionMapping::getAsLong, value.longValue());
         }
 
         public static OptionMapping bool(Boolean value) {

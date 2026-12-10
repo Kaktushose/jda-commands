@@ -23,6 +23,7 @@ import io.github.kaktushose.jdac.exceptions.internal.JDACException;
 import io.github.kaktushose.jdac.internal.Helpers;
 import io.github.kaktushose.jdac.internal.JDAContext;
 import io.github.kaktushose.jdac.internal.logging.JDACLogger;
+import io.github.kaktushose.jdac.internal.register.CommandRegistryImpl;
 import io.github.kaktushose.jdac.message.emoji.EmojiResolver;
 import io.github.kaktushose.jdac.message.emoji.EmojiSource;
 import io.github.kaktushose.jdac.message.i18n.FluavaLocalizer;
@@ -349,6 +350,9 @@ public class JDACBuilder {
 
     /// This method applies all found implementations of [Extension],
     /// instantiates an instance of [JDACommands] and starts the framework.
+    ///
+    /// Declaration errors of commands, such as duplicate commands, are thrown here. The commands are then sent to
+    /// Discord and this method waits until Discord answered. Failures of that update are logged.
     public JDACommands start() {
         log.info("Starting JDA-Commands...");
 
@@ -368,6 +372,8 @@ public class JDACBuilder {
                                 ctx.get(DESCRIPTOR)
                         ))
                         .addFallback(DEFINITIONS, ctx -> ctx.get(INTERACTION_REGISTRY))
+                        .addFallback(COMMAND_REGISTRY_INTERNAL, ctx -> new CommandRegistryImpl(ctx.get(INTERACTION_REGISTRY)))
+                        .addFallback(COMMAND_REGISTRY, ctx -> ctx.get(COMMAND_REGISTRY_INTERNAL))
                         .addFallback(MIDDLEWARES, _ -> middlewares)
                         .addFallback(TYPE_ADAPTERS, _ -> typeAdapters)
                         .addFallback(LOCALIZATION_FUNCTION, JDACLocalizationFunction.PROVIDER_FUNC);
