@@ -50,6 +50,7 @@ null-member-context-command = Member for context command is null (not executed i
 emoji-not-loadable-from-resource = An error occoured while loading emoji called { $name } from resources at { $path }.
 default-msg-not-in-bundle = No messages could be found for key { $key }, searched in bundle 'jdac' and 'jdac_default'
 provider-invocation-failed = Execution of provider method "{ $class }#{ $method }" failed.
+class-loading-failed = Failed to load classes.
 
 # Invalid Declaration
 command-name-length = Invalid command name "{ $name }" for slash command "{ $method }". Slash commands can only have up to 3 labels.
