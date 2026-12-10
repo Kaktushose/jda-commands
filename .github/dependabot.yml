@@ -3,7 +3,7 @@ updates:
   - package-ecosystem: "github-actions"
     directories:
       - "/"
-      - "/.gitub/workflows/*/action.yml"
+      - "/.github/workflows/*/action.yml"
     cooldown:
       default-days: 7
     schedule:
