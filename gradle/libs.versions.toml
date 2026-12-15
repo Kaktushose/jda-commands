@@ -13,7 +13,7 @@ snowflake = {module = "de.mkammerer.snowflake-id:snowflake-id", version = "0.0.2
 
 # Utils
 asm = { module = "org.ow2.asm:asm", version = "9.11.1" }
-classgraph = { module = "io.github.classgraph:classgraph", version = "6.0.2" }
+classgraph = { module = "io.github.classgraph:classgraph", version = "6.0.3" }
 jackson = { module = "tools.jackson.core:jackson-databind", version = "3.3.0" }
 javapoet = { module = "com.palantir.javapoet:javapoet", version = "0.23.0" }
 slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
