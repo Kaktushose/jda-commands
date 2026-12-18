@@ -87,7 +87,7 @@ public abstract sealed class Component<S extends Component<S, T, B, D>, T extend
 
     private final Entry[] placeholder;
     private final String method;
-    private final @Nullable Class<?> origin;
+    private @Nullable Class<?> origin;
     protected @Nullable Integer uniqueId;
     private boolean enabled = true;
     private boolean independent = false;
@@ -339,6 +339,15 @@ public abstract sealed class Component<S extends Component<S, T, B, D>, T extend
     }
 
 
+    public S origin(Class<?> origin) {
+        this.origin = origin;
+        return self();
+    }
+
+    public Optional<Class<?>> origin() {
+        return Optional.ofNullable(origin);
+    }
+
     protected boolean enabled() {
         return enabled;
     }
@@ -349,10 +358,6 @@ public abstract sealed class Component<S extends Component<S, T, B, D>, T extend
 
     protected String name() {
         return method;
-    }
-
-    protected Optional<Class<?>> origin() {
-        return Optional.ofNullable(origin);
     }
 
     protected Function<B, B> callback() {

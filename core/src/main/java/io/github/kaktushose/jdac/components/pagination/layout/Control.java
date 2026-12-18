@@ -7,8 +7,10 @@ import io.github.kaktushose.jdac.components.pagination.Pagination;
 import io.github.kaktushose.jdac.components.pagination.PaginationLayout;
 import io.github.kaktushose.jdac.components.pagination.internal.PageButtonImpl;
 import io.github.kaktushose.jdac.components.pagination.internal.PageSelectImpl;
+import io.github.kaktushose.jdac.components.pagination.internal.PaginationComponents;
 import io.github.kaktushose.jdac.dispatching.reply.Component;
 import io.github.kaktushose.jdac.message.placeholder.Entry;
+import net.dv8tion.jda.api.components.ActionComponent;
 import net.dv8tion.jda.api.components.actionrow.ActionRowChildComponent;
 import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.components.selections.SelectOption;
@@ -52,78 +54,32 @@ public sealed interface Control<T extends ActionRowChildComponent> permits PageB
 
     /// Creates a new [PageButton] with [Direction#FORWARD].
     ///
-    /// @param component the underlying [Button]. Can also be [Component#button(String, Entry...)]
     /// @return the new [PageButton]
-    static PageButton forward(Button component) {
-        return new PageButtonImpl(component, Direction.FORWARD);
-    }
-
-    /// Creates a new [PageButton] with [Direction#FORWARD].
-    ///
-    /// @param component the name of the method that represents the button, see [Component#button(String, Entry...)]
-    /// @return the new [PageButton]
-    static PageButton forward(String component) {
-        return forward(Component.button(component));
+    static PageButton forward() {
+        return forward(1);
     }
 
     /// Creates a new [PageButton] with [Direction#FORWARD] that skips the passed number of pages.
     ///
-    /// @param component the underlying [Button]. Can also be [Component#button(String, Entry...)]
     /// @param amount    the number of pages to scroll forward
     /// @return the new [PageButton]
-    static PageButton forward(Button component, int amount) {
-        return new PageButtonImpl(component, Direction.FORWARD, amount);
-    }
-
-    /// Creates a new [PageButton] with [Direction#FORWARD] that skips the passed number of pages.
-    ///
-    /// @param component the name of the method that represents the button, see [Component#button(String, Entry...)]
-    /// @param amount    the number of pages to scroll forward
-    /// @return the new [PageButton]
-    static PageButton forward(String component, int amount) {
-        return forward(Component.button(component), amount);
+    static PageButton forward(int amount) {
+        return new PageButtonImpl(Component.button(PaginationComponents.class, "onForward"), Direction.FORWARD, amount);
     }
 
     /// Creates a new [PageButton] with [Direction#BACKWARD].
     ///
-    /// @param component the underlying [Button]. Can also be [Component#button(String, Entry...)]
     /// @return the new [PageButton]
-    static PageButton backward(Button component) {
-        return new PageButtonImpl(component, Direction.BACKWARD);
-    }
-
-    /// Creates a new [PageButton] with [Direction#BACKWARD].
-    ///
-    /// @param component the name of the method that represents the button, see [Component#button(String, Entry...)]
-    /// @return the new [PageButton]
-    static PageButton backward(String component) {
-        return backward(Component.button(component));
+    static PageButton backward() {
+        return backward(1);
     }
 
     /// Creates a new [PageButton] with [Direction#BACKWARD] that skips the passed number of pages.
     ///
-    /// @param component the underlying [Button]. Can also be [Component#button(String, Entry...)]
     /// @param amount    the number of pages to scroll backward
     /// @return the new [PageButton]
-    static PageButton backward(Button component, int amount) {
-        return new PageButtonImpl(component, Direction.BACKWARD, amount);
-    }
-
-    /// Creates a new [PageButton] with [Direction#BACKWARD] that skips the passed number of pages.
-    ///
-    /// @param component the name of the method that represents the button, see [Component#button(String, Entry...)]
-    /// @param amount    the number of pages to scroll backward
-    /// @return the new [PageButton]
-    static PageButton backward(String component, int amount) {
-        return backward(Component.button(component), amount);
-    }
-
-    /// Creates a new [PageButton] with [Direction#NEUTRAL].
-    ///
-    /// @param component the underlying [Button]. Can also be [Component#button(String, Entry...)]
-    /// @return the new [PageButton]
-    static PageButton neutral(Button component) {
-        return new PageButtonImpl(component, Direction.NEUTRAL);
+    static PageButton backward(int amount) {
+        return new PageButtonImpl(Component.button(PaginationComponents.class, "onBackward"), Direction.BACKWARD);
     }
 
     /// Creates a new [PageButton] with [Direction#NEUTRAL].
@@ -134,12 +90,12 @@ public sealed interface Control<T extends ActionRowChildComponent> permits PageB
         return neutral(Component.button(component));
     }
 
-    /// Creates a new [PageSelect] with the default format of `Page %d`.
+    /// Creates a new [PageButton] with [Direction#NEUTRAL].
     ///
-    /// @param component the underlying [StringSelectMenu]. Can also be [Component#stringSelect(String, Entry...)]
-    /// @return the new [PageSelect]
-    static PageSelect select(StringSelectMenu component) {
-        return new PageSelectImpl(component, "Page %d");
+    /// @param component the underlying [Button]. Can also be [Component#button(String, Entry...)]
+    /// @return the new [PageButton]
+    static PageButton neutral(Button component) {
+        return new PageButtonImpl(setOrigin(component), Direction.NEUTRAL);
     }
 
     /// Creates a new [PageSelect] with the default format of `Page %d`.
@@ -148,6 +104,30 @@ public sealed interface Control<T extends ActionRowChildComponent> permits PageB
     /// @return the new [PageSelect]
     static PageSelect select(String component) {
         return select(Component.stringSelect(component));
+    }
+
+    /// Creates a new [PageSelect] with the default format of `Page %d`.
+    ///
+    /// @param component the underlying [StringSelectMenu]. Can also be [Component#stringSelect(String, Entry...)]
+    /// @return the new [PageSelect]
+    static PageSelect select(StringSelectMenu component) {
+        return new PageSelectImpl(setOrigin(component), "Page %d");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends ActionComponent> T setOrigin(T actionComponent) {
+        if (actionComponent instanceof Component<?, ?, ?, ?> component && component.origin().isEmpty()) {
+            var frame = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(stream ->
+                    stream.dropWhile(it -> it.getClassName().equals(Control.class.getName())).findFirst()
+            );
+            if (frame.isEmpty()) {
+                throw new RuntimeException("TODO: Illegal method call");
+            }
+            component.origin(frame.get().getDeclaringClass());
+            // Our component class implements ActionComponent, this is effectively safe
+            return (T) component;
+        }
+        return actionComponent;
     }
 
     /// Creates a new [PageSelect] with a custom format. The format uses [String#format(String, Object...)] and passes

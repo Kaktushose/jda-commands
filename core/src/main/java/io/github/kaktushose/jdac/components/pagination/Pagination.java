@@ -40,7 +40,6 @@ import java.util.SequencedCollection;
 /// [Localization][MessageResolver] will work just as with any other message.
 ///
 /// When used outside JDA-Commands, call [#build()] to retrieve a collection of [MessageTopLevelComponent]s to send.
-/// Please note, that these will not be localized.
 ///
 /// ## Controls
 /// The pagination is controlled by the instance itself. Use methods like [#forward()] or [#backward()] to paginate back

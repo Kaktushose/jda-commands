@@ -4,6 +4,7 @@ import io.github.kaktushose.jdac.components.pagination.Page;
 import io.github.kaktushose.jdac.components.pagination.Pagination;
 import io.github.kaktushose.jdac.components.pagination.PaginationLayout;
 import io.github.kaktushose.jdac.components.pagination.layout.*;
+import io.github.kaktushose.jdac.dispatching.Runtime;
 import io.github.kaktushose.jdac.dispatching.reply.dynamic.menu.StringSelectComponent;
 import io.github.kaktushose.jdac.exceptions.ReplyException;
 import io.github.kaktushose.jdac.message.placeholder.Entry;
@@ -11,6 +12,7 @@ import io.github.kaktushose.jdac.message.resolver.ComponentResolver;
 import io.github.kaktushose.jdac.message.resolver.Resolver;
 import io.github.kaktushose.jdac.property.JDACIntrospection;
 import io.github.kaktushose.jdac.property.JDACProperty;
+import io.github.kaktushose.jdac.property.internal.JDACInternalProperties;
 import net.dv8tion.jda.api.components.MessageTopLevelComponent;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.container.Container;
@@ -24,8 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
-import static io.github.kaktushose.jdac.components.pagination.layout.Control.Direction.BACKWARD;
-import static io.github.kaktushose.jdac.components.pagination.layout.Control.Direction.FORWARD;
+import static io.github.kaktushose.jdac.components.pagination.layout.Control.Direction.*;
 
 @ApiStatus.Internal
 public final class PaginationImpl implements Pagination {
@@ -33,6 +34,7 @@ public final class PaginationImpl implements Pagination {
     private final SequencedCollection<PaginationLayout> paginationLayouts;
     private final List<Entry> entries;
     private final ComponentResolver<ContainerChildComponent> resolver;
+    private final String customId;
     private int currentPage;
     private @Nullable Integer maxPages;
     private ContainerConfig config;
@@ -79,6 +81,9 @@ public final class PaginationImpl implements Pagination {
         this.maxPages = maxPages;
         this.config = config;
         this.locale = locale;
+        Runtime runtime = JDACInternalProperties.RUNTIME.scopedGet();
+        PaginationComponents paginationComponents = runtime.interactionInstance(PaginationComponents.class);
+        customId = String.valueOf(paginationComponents.register(this));
     }
 
     @Override
@@ -191,13 +196,13 @@ public final class PaginationImpl implements Pagination {
             case PageButton button -> {
                 int newPage = currentPage - button.amount();
                 if (button.direction() == BACKWARD && newPage < 1) {
-                    yield disable(button, true);
+                    yield pageButton(button, true);
                 }
                 newPage = currentPage + button.amount();
                 if (button.direction() == FORWARD && maxPages != null && newPage > maxPages) {
-                    yield disable(button, true);
+                    yield pageButton(button, true);
                 }
-                yield disable(button, false);
+                yield pageButton(button, false);
             }
             case PageSelect pageSelect -> {
                 // StringSelectComponent is a JDA-Commands class and doesn't support #createCopy().
@@ -206,6 +211,7 @@ public final class PaginationImpl implements Pagination {
                 if (component instanceof StringSelectComponent menu) {
                     menu.requiresRange(1, 1); // user should not be able to override this
                     menu.getOptions().clear();
+                    menu.payload(customId);
                     yield pageSelect(menu.selectOptions(options(pageSelect)), pageSelect);
                 }
 
@@ -213,14 +219,15 @@ public final class PaginationImpl implements Pagination {
                 copy.setRequiredRange(1, 1);
                 copy.getOptions().clear();
                 copy.addOptions(options(pageSelect));
+                copy.setCustomId(customId);
                 yield pageSelect(copy.build(), pageSelect);
             }
         };
     }
 
-    private PageButtonImpl disable(PageButton button, boolean disable) {
+    private PageButtonImpl pageButton(PageButton button, boolean disable) {
         return new PageButtonImpl(
-                button.component().withDisabled(disable),
+                button.component().withDisabled(disable).withCustomId(customId),
                 button.direction(),
                 button.amount(),
                 button.predicate()

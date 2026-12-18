@@ -2,6 +2,7 @@ package io.github.kaktushose.jdac.definitions.interactions;
 
 import io.github.kaktushose.jdac.annotations.UnstableApi;
 import io.github.kaktushose.jdac.annotations.interactions.*;
+import io.github.kaktushose.jdac.components.pagination.internal.PaginationComponents;
 import io.github.kaktushose.jdac.definitions.Definition;
 import io.github.kaktushose.jdac.definitions.description.ClassDescription;
 import io.github.kaktushose.jdac.definitions.description.Descriptor;
@@ -59,6 +60,12 @@ public record InteractionRegistry(
             definitions.addAll(indexInteractionClass(descriptor.describe(clazz), globalCommandConfig, autoCompletes));
             count++;
         }
+
+        definitions.addAll(indexInteractionClass(
+                descriptor.describe(PaginationComponents.class),
+                globalCommandConfig,
+                autoCompletes)
+        );
 
         // validate auto completes
         var commandDefinitions = definitions.stream()
