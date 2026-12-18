@@ -23,10 +23,20 @@ public final class ButtonComponent extends Component<ButtonComponent, Button, Bu
         super(method, origin, placeholder);
     }
 
+    @Override
+    public ButtonComponent withEmoji(Emoji emoji) {
+        return emoji(emoji);
+    }
+
     /// @see Button#withEmoji(Emoji)
     public ButtonComponent emoji(@Nullable Emoji emoji) {
         this.emoji = emoji;
         return this;
+    }
+
+    @Override
+    public ButtonComponent withStyle(ButtonStyle style) {
+        return style(style);
     }
 
     /// @see Button#withStyle(ButtonStyle)
@@ -35,16 +45,32 @@ public final class ButtonComponent extends Component<ButtonComponent, Button, Bu
         return this;
     }
 
+    @Override
+    public ButtonComponent withLabel(String label) {
+        return label(label);
+    }
+
     /// @see Button#withLabel(String)
     public ButtonComponent label(String label) {
         this.label = label;
         return this;
     }
 
+    @Override
+    public ButtonComponent withUrl(String url) {
+        return url(url);
+    }
+
     /// @see Button#withUrl(String)
     public ButtonComponent url(String url) {
         this.url = url;
         return this;
+    }
+
+    /// @see ButtonComponent#payload(String)
+    @Override
+    public ButtonComponent withCustomId(String customId) {
+        return payload(customId);
     }
 
     @Override
