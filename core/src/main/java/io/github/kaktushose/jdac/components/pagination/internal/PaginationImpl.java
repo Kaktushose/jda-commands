@@ -26,14 +26,15 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
-import static io.github.kaktushose.jdac.components.pagination.layout.Control.Direction.*;
+import static io.github.kaktushose.jdac.components.pagination.layout.Control.Direction.BACKWARD;
+import static io.github.kaktushose.jdac.components.pagination.layout.Control.Direction.FORWARD;
 
 @ApiStatus.Internal
 public final class PaginationImpl implements Pagination {
 
     private final SequencedCollection<PaginationLayout> paginationLayouts;
     private final List<Entry> entries;
-    private final ComponentResolver<ContainerChildComponent> resolver;
+    private final Resolver<String> resolver;
     private final String customId;
     private int currentPage;
     private @Nullable Integer maxPages;
@@ -75,7 +76,7 @@ public final class PaginationImpl implements Pagination {
             Locale locale
     ) {
         this.paginationLayouts = paginationLayouts;
-        this.resolver = new ComponentResolver<>(resolver, ContainerChildComponent.class);
+        this.resolver = resolver;
         this.entries = new ArrayList<>();
         this.currentPage = currentPage;
         this.maxPages = maxPages;
@@ -166,7 +167,8 @@ public final class PaginationImpl implements Pagination {
         }
 
         if (localize) {
-            result = result.stream().map(it -> resolver.resolve(it, locale, toMap())).toList();
+            var componentResolver = new ComponentResolver<>(resolver, ContainerChildComponent.class);
+            result = result.stream().map(it -> componentResolver.resolve(it, locale, toMap())).toList();
         }
 
         if (config.active()) {
@@ -257,7 +259,10 @@ public final class PaginationImpl implements Pagination {
         }
         List<SelectOption> result = new ArrayList<>();
         for (int i = 1; i <= Math.min(options, StringSelectMenu.OPTIONS_MAX_AMOUNT); i++) {
-            result.add(SelectOption.of(pageSelect.format().formatted(i), String.valueOf(i)));
+            result.add(SelectOption.of(
+                    resolver.resolve(pageSelect.format(), locale, Entry.entry("page", i)),
+                    String.valueOf(i)
+            ));
         }
         return result;
     }

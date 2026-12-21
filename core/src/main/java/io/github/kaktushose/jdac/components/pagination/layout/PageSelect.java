@@ -5,6 +5,8 @@ import io.github.kaktushose.jdac.annotations.interactions.StringMenu;
 import io.github.kaktushose.jdac.components.pagination.Pagination;
 import io.github.kaktushose.jdac.components.pagination.internal.PageSelectImpl;
 import io.github.kaktushose.jdac.dispatching.reply.Component;
+import io.github.kaktushose.jdac.message.i18n.I18n;
+import io.github.kaktushose.jdac.message.resolver.MessageResolver;
 import net.dv8tion.jda.api.components.selections.SelectOption;
 import net.dv8tion.jda.api.components.selections.StringSelectMenu;
 import org.jspecify.annotations.Nullable;
@@ -46,10 +48,10 @@ public sealed interface PageSelect extends Control<StringSelectMenu> permits Pag
     /// @return the format to generate the [SelectOption]'s value from
     String format();
 
-    /// Sets the format to generate the [SelectOption]s label with. Uses [String#format(String, Object...)] and passes the page
-    /// number as an int. The default value is `Page %d`.
+    /// Sets the format to generate the [SelectOption]s label with. Uses [MessageResolver] and passes the page
+    /// number as an int, the placeholder key is `page`. The default value is `Page { $page }`.
     ///
-    /// @param format the format to generate the [SelectOption]'s value from
+    /// @param format the format to generate the [SelectOption]'s value from. Can also be a [bundle key][I18n]
     /// @return this instance for fluent interface
     PageSelect format(String format);
 
