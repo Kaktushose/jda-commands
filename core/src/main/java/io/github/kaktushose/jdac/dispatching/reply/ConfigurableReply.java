@@ -2,6 +2,8 @@ package io.github.kaktushose.jdac.dispatching.reply;
 
 import io.github.kaktushose.jdac.JDACBuilder;
 import io.github.kaktushose.jdac.annotations.interactions.ReplyConfig;
+import io.github.kaktushose.jdac.components.pagination.Pagination;
+import io.github.kaktushose.jdac.components.pagination.internal.PaginationImpl;
 import io.github.kaktushose.jdac.definitions.interactions.InteractionDefinition;
 import io.github.kaktushose.jdac.message.i18n.I18n;
 import io.github.kaktushose.jdac.message.placeholder.Entry;
@@ -17,10 +19,7 @@ import net.dv8tion.jda.api.events.interaction.GenericInteractionCreateEvent;
 import net.dv8tion.jda.api.utils.messages.MessageCreateRequest;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.List;
-import java.util.Locale;
+import java.util.*;
 
 /// Builder for sending messages based on a [GenericInteractionCreateEvent] that supports adding components to
 /// messages and changing the [InteractionDefinition.ReplyConfig].
@@ -168,4 +167,20 @@ public sealed class ConfigurableReply extends MessageReply permits EditableConfi
         componentTree = componentTree.replace(resolver());
         return replyAction.reply(componentTree.getComponents(), placeholder);
     }
+
+    /// Acknowledgement of this event with a [Pagination]. The following localization keys are automatically set:
+    /// - `$currentPage` the [current page][Pagination#currentPage()]
+    /// - `$maxPages` the [maximum pages][Pagination#maxPages()], can be null
+    ///
+    /// @param pagination  the [Pagination] to send
+    /// @param placeholder the placeholders to use to perform localization, see [I18n#resolve(Object, Locale, Entry...)]
+    /// @return the [Message] that got created
+    public Message reply(Pagination pagination, Entry... placeholder) {
+        var entries = new ArrayList<>(Arrays.asList(placeholder));
+        entries.add(new Entry("currentPage", pagination.currentPage()));
+        entries.add(new Entry("maxPages", pagination.maxPages()));
+        replyAction.keepComponents(false);
+        return reply(((PaginationImpl) pagination).build(false), entries.toArray(Entry[]::new));
+    }
+
 }
