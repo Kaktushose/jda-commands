@@ -5,7 +5,7 @@ slf4j = "2.0.20"
 # Core
 fluava = { module = "dev.goldmensch:fluava", version = "1.2.4" }
 jemoji = { module = "net.fellbaum:jemoji", version = "2.1.0" }
-jda = { module = "net.dv8tion:JDA", version = "6.7.0" }
+jda = { module = "net.dv8tion:JDA", version = "6.8.0" }
 guice = { module = "com.google.inject:guice", version = "7.0.0" }
 proteus = { module = "io.github.kaktushose:proteus", version = "0.2.3" }
 propane = { module = "dev.goldmensch:propane", version = "0.1" }
@@ -13,9 +13,9 @@ snowflake = {module = "de.mkammerer.snowflake-id:snowflake-id", version = "0.0.2
 
 # Utils
 asm = { module = "org.ow2.asm:asm", version = "9.11.1" }
-classgraph = { module = "io.github.classgraph:classgraph", version = "6.0.2" }
-jackson = { module = "tools.jackson.core:jackson-databind", version = "3.3.0" }
-javapoet = { module = "com.palantir.javapoet:javapoet", version = "0.23.0" }
+classgraph = { module = "io.github.classgraph:classgraph", version = "6.0.3" }
+jackson = { module = "tools.jackson.core:jackson-databind", version = "3.3.1" }
+javapoet = { module = "com.palantir.javapoet:javapoet", version = "0.24.0" }
 slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
 slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
 
