@@ -1,4 +1,5 @@
-"""Deploys the Maven artifacts of a pull request build to EldoNexus.
+"""
+Deploys the Maven artifacts of a pull request build to EldoNexus.
 
 The artifacts come from a build of pull request code, which may be untrusted. Nothing in them is executed: every POM
 is only parsed for its coordinates, which must name a jda-commands group and the snapshot version of the given pull
@@ -25,12 +26,12 @@ REPOSITORY_URL = "https://eldonexus.de/repository/maven-snapshots/"
 
 
 def fail(message: str) -> None:
-    """Stops the deployment with the message."""
+    """Stop the deployment with the message."""
     raise SystemExit(f"Refusing to deploy: {message}")
 
 
 def coordinates(pom: Path) -> tuple[str, str, str]:
-    """Reads group, artifact and version from a POM that has no parent."""
+    """Read group, artifact and version from a POM that has no parent."""
     root = ElementTree.parse(pom).getroot()
     if root.find(f"{POM_NAMESPACE}parent") is not None:
         fail(f"{pom.name} declares a parent")
@@ -41,7 +42,7 @@ def coordinates(pom: Path) -> tuple[str, str, str]:
 
 
 def validate(root: Path, pom: Path, pull_request: str) -> tuple[str, str, str]:
-    """Checks that the POM names an allowed artifact of this pull request and sits at its Maven path."""
+    """Check that the POM names an allowed artifact of this pull request and sits at its Maven path."""
     group, artifact, version = coordinates(pom)
     if group not in GROUPS:
         fail(f"group {group} is not a jda-commands group")
@@ -56,7 +57,7 @@ def validate(root: Path, pom: Path, pull_request: str) -> tuple[str, str, str]:
 
 
 def deploy(pom: Path) -> None:
-    """Deploys the POM with its jar, sources and javadoc through Maven's deploy-file."""
+    """Deploy the POM with its jar, sources and javadoc through Maven's deploy-file."""
     base = pom.with_suffix("")
     jar = base.with_name(base.name + ".jar")
     if not jar.is_file():
@@ -81,7 +82,7 @@ def deploy(pom: Path) -> None:
 
 
 def main() -> None:
-    """Validates every POM in the directory before deploying any of them."""
+    """Validate every POM in the directory before deploying any of them."""
     root = Path(sys.argv[1]).resolve()
     pull_request = sys.argv[2]
     if not pull_request.isdigit():
