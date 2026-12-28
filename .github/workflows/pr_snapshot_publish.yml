@@ -1,0 +1,111 @@
+name: Pull Request Snapshot Publish
+
+on:
+  workflow_run:
+    workflows: [ Pull Request Snapshot Build ]
+    types: [ completed ]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+
+concurrency:
+  group: pr-snapshot-publish-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  eldonexus:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check pull request and approval
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          artifacts=$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" --jq '[.artifacts[] | select(.name == "pr-snapshot")] | length')
+          if [[ "$artifacts" != "1" ]]; then
+            echo "No snapshot was built in run $RUN_ID."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          pull=$(gh api --method GET "repos/$REPO/pulls" -f state=open -f head="$HEAD_OWNER:$HEAD_BRANCH" \
+            --jq "[.[] | select(.head.sha == \"$HEAD_SHA\")] | if length == 1 then .[0] | \"\(.number) \(.head.repo.full_name)\" else empty end")
+          if [[ -z "$pull" ]]; then
+            echo "No open pull request has $HEAD_SHA as head."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          read -r number head_repo <<< "$pull"
+
+          if [[ "$head_repo" != "$REPO" ]]; then
+            approvals=$(gh api --paginate "repos/$REPO/pulls/$number/reviews" \
+              --jq ".[] | select(.state == \"APPROVED\" and .commit_id == \"$HEAD_SHA\" and (.author_association == \"OWNER\" or .author_association == \"MEMBER\" or .author_association == \"COLLABORATOR\")) | .id" | wc -l)
+            if [[ "$approvals" -eq 0 ]]; then
+              echo "Pull request #$number from $head_repo has no maintainer approval for $HEAD_SHA."
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v8
+        if: ${{ steps.check.outputs.publish == 'true' }}
+        with:
+          name: pr-snapshot
+          path: ${{ runner.temp }}/pr-snapshot
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - uses: actions/setup-java@v6
+        if: ${{ steps.check.outputs.publish == 'true' }}
+        with:
+          distribution: temurin
+          java-version: 25
+          server-id: eldonexus
+          server-username: NEXUS_USERNAME
+          server-password: NEXUS_PASSWORD
+      - name: Deploy to EldoNexus
+        id: deploy
+        if: ${{ steps.check.outputs.publish == 'true' }}
+        env:
+          NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
+          NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+          NUMBER: ${{ steps.check.outputs.number }}
+        run: |
+          {
+            echo "artifacts<<EOF"
+            python3 -I .github/workflows/pr-snapshot/deploy.py "$RUNNER_TEMP/pr-snapshot" "$NUMBER"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - name: Comment on pull request
+        if: ${{ steps.check.outputs.publish == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ steps.check.outputs.number }}
+          ARTIFACTS: ${{ steps.deploy.outputs.artifacts }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          marker="<!-- pr-snapshot -->"
+          body="$marker
+          Snapshot of $HEAD_SHA published to \`https://eldonexus.de/repository/maven-snapshots/\`:
+
+          \`\`\`
+          $ARTIFACTS
+          \`\`\`"
+          comment=$(gh api --paginate "repos/$REPO/issues/$NUMBER/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
+          if [[ -n "$comment" ]]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$comment" -f body="$body" > /dev/null
+          else
+            gh api --method POST "repos/$REPO/issues/$NUMBER/comments" -f body="$body" > /dev/null
+          fi

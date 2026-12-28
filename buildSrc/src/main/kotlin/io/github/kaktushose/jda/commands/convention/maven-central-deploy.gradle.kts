@@ -7,6 +7,8 @@ plugins {
     id("org.jreleaser")
 }
 
+val pullRequestBuild = !System.getenv("PR_NUMBER").isNullOrBlank()
+
 publishing {
     publications {
         create<MavenPublication>("mavenJava") {
@@ -46,14 +48,17 @@ publishing {
         maven {
             setUrl(layout.buildDirectory.dir("staging-deploy"))
         }
-        if (!System.getenv("PR_NUMBER").isNullOrBlank()) {
+        if (pullRequestBuild) {
             maven {
-                name = "EldoNexus"
-                setUrl("https://eldonexus.de/repository/maven-snapshots/")
-                credentials(PasswordCredentials::class)
+                name = "PullRequest"
+                setUrl(rootProject.layout.buildDirectory.dir("pr-snapshot"))
             }
         }
     }
+}
+
+tasks.withType<GenerateModuleMetadata>().configureEach {
+    enabled = !pullRequestBuild
 }
 
 jreleaser {

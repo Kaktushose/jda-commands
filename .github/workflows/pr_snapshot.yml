@@ -1,29 +1,32 @@
-name: Pull Request Snapshot
+name: Pull Request Snapshot Build
 
 on:
   pull_request:
     types: [ opened, synchronize, reopened ]
+  pull_request_review:
+    types: [ submitted ]
+
+permissions:
+  contents: read
 
 concurrency:
-  group: pr-snapshot-${{ github.event.pull_request.number }}
+  group: pr-snapshot-build-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
-  eldonexus:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+  build:
+    if: ${{ github.event_name == 'pull_request' || github.event.review.state == 'approved' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/workflows/setup-gradle
-      - name: Publish snapshot to EldoNexus
+      - name: Publish to local repository
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          ORG_GRADLE_PROJECT_EldoNexusUsername: ${{ secrets.NEXUS_USERNAME }}
-          ORG_GRADLE_PROJECT_EldoNexusPassword: ${{ secrets.NEXUS_PASSWORD }}
-        run: ./gradlew publishAllPublicationsToEldoNexusRepository
-      - name: Summary
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          version=$( ./gradlew properties -q | awk '/^version:/ {print $2}' )
-          echo "Published \`io.github.kaktushose:*:$version\` to https://eldonexus.de/repository/maven-snapshots/" >> "$GITHUB_STEP_SUMMARY"
+        run: ./gradlew publishAllPublicationsToPullRequestRepository
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pr-snapshot
+          path: build/pr-snapshot
+          if-no-files-found: error
+          retention-days: 7
