@@ -60,10 +60,13 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       - name: Comment on pull request
         if: ${{ steps.check.outputs.publish == 'true' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          NUMBER: ${{ steps.check.outputs.number }}
-          ARTIFACTS: ${{ steps.deploy.outputs.artifacts }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: .github/workflows/pr-snapshot/comment.sh
+        uses: marocchino/sticky-pull-request-comment@v4
+        with:
+          header: pr-snapshot
+          number: ${{ steps.check.outputs.number }}
+          message: |
+            Snapshot of ${{ github.event.workflow_run.head_sha }} published to `https://eldonexus.de/repository/maven-snapshots/`:
+
+            ```
+            ${{ steps.deploy.outputs.artifacts }}
+            ```
