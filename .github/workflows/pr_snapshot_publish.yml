@@ -37,14 +37,6 @@ jobs:
           path: ${{ runner.temp }}/pr-snapshot
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
-      - uses: actions/setup-java@v6
-        if: ${{ steps.check.outputs.publish == 'true' }}
-        with:
-          distribution: temurin
-          java-version: 25
-          server-id: eldonexus
-          server-username: NEXUS_USERNAME
-          server-password: NEXUS_PASSWORD
       - name: Deploy to EldoNexus
         id: deploy
         if: ${{ steps.check.outputs.publish == 'true' }}

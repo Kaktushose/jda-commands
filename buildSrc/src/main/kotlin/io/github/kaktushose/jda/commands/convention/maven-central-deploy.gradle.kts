@@ -57,10 +57,6 @@ publishing {
     }
 }
 
-tasks.withType<GenerateModuleMetadata>().configureEach {
-    enabled = !pullRequestBuild
-}
-
 jreleaser {
     project {
         copyright = "Kaktushose & Goldmensch"
