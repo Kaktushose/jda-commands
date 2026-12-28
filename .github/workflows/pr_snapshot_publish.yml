@@ -1,0 +1,64 @@
+name: Pull Request Snapshot Publish
+
+on:
+  workflow_run:
+    workflows: [ Pull Request Snapshot Build ]
+    types: [ completed ]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+
+concurrency:
+  group: pr-snapshot-publish-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  eldonexus:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check pull request and approval
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: .github/workflows/pr-snapshot/check-pull-request.sh
+      - uses: actions/download-artifact@v8
+        if: ${{ steps.check.outputs.publish == 'true' }}
+        with:
+          name: pr-snapshot
+          path: ${{ runner.temp }}/pr-snapshot
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Deploy to EldoNexus
+        id: deploy
+        if: ${{ steps.check.outputs.publish == 'true' }}
+        env:
+          NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
+          NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+          NUMBER: ${{ steps.check.outputs.number }}
+        run: |
+          {
+            echo "artifacts<<EOF"
+            python3 -I .github/workflows/pr-snapshot/deploy.py "$RUNNER_TEMP/pr-snapshot" "$NUMBER"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - name: Comment on pull request
+        if: ${{ steps.check.outputs.publish == 'true' }}
+        uses: marocchino/sticky-pull-request-comment@v4
+        with:
+          header: pr-snapshot
+          number: ${{ steps.check.outputs.number }}
+          message: |
+            Snapshot of ${{ github.event.workflow_run.head_sha }} published to `https://eldonexus.de/repository/maven-snapshots/`:
+
+            ```
+            ${{ steps.deploy.outputs.artifacts }}
+            ```

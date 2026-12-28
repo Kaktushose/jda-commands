@@ -7,6 +7,8 @@ plugins {
     id("org.jreleaser")
 }
 
+val pullRequestBuild = !System.getenv("PR_NUMBER").isNullOrBlank()
+
 publishing {
     publications {
         create<MavenPublication>("mavenJava") {
@@ -45,6 +47,12 @@ publishing {
     repositories {
         maven {
             setUrl(layout.buildDirectory.dir("staging-deploy"))
+        }
+        if (pullRequestBuild) {
+            maven {
+                name = "PullRequest"
+                setUrl(rootProject.layout.buildDirectory.dir("pr-snapshot"))
+            }
         }
     }
 }
