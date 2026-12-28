@@ -42,7 +42,7 @@ public record AutoCompleteDefinition(
 
     @Override
     public String displayName() {
-        return "%s.%s".formatted(methodDescription.declaringClass().getName(), methodDescription.name());
+        return "%s#%s".formatted(methodDescription.declaringClass().getName(), methodDescription.name());
     }
 
     @Override

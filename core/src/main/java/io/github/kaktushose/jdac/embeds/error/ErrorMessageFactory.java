@@ -1,6 +1,7 @@
 package io.github.kaktushose.jdac.embeds.error;
 
 import io.github.kaktushose.jdac.definitions.interactions.InteractionDefinition;
+import io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent;
 import io.github.kaktushose.proteus.conversion.ConversionResult;
 import net.dv8tion.jda.api.components.MessageTopLevelComponent;
 import net.dv8tion.jda.api.events.interaction.GenericInteractionCreateEvent;
@@ -54,7 +55,7 @@ public interface ErrorMessageFactory {
         InteractionDefinition definition();
 
         /// The name of the option whose value couldn't be adapted when it was read with
-        /// [io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent#option(String, Class)].
+        /// [CommandEvent#option(String, Class)].
         ///
         /// @return the name of the option or `null` if the error isn't about such an option
         default @Nullable String option() {

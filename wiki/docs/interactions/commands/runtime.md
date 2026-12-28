@@ -34,7 +34,7 @@ public class TagCommand {
 
     @Button("Delete")
     public void onDelete(ComponentEvent event) {
-        event.jdaEvent().getMessage().delete().queue();
+        event.jdaEvent().getMessage().delete().complete();
     }
 }
 ```
@@ -55,7 +55,7 @@ A <CommandSpec> defines a slash command by its name and description. It referenc
 command with a <CommandTarget>:
 
 ```java
-CommandTarget target = CommandTarget.of(TagCommand.class, "onTag");
+CommandTarget target = new CommandTarget(TagCommand.class, "onTag");
 try (CommandSession session = jdaCommands.commands().session()) {
     session.register(Set.of(guild.getIdLong()), new CommandSpec(tag.name(), tag.description(), target));
 }
@@ -89,7 +89,7 @@ All specs you register together form one command, so they must share the same ro
 `CommandSpec.root(name, description)` to set the description of the root command:
 
 ```java
-CommandTarget target = CommandTarget.of(TagCommand.class, "onTag");
+CommandTarget target = new CommandTarget(TagCommand.class, "onTag");
 try (CommandSession session = jdaCommands.commands().session()) {
     session.register(Set.of(guild.getIdLong()),
             CommandSpec.root("docs", "The documentation"),
@@ -114,7 +114,7 @@ public void onForm(CommandEvent event) {
 ```java
 SlashCommandData data = Commands.slash(form.name(), form.description());
 form.fields().forEach(field -> data.addOption(field.type(), field.name(), field.description()));
-session.register(guilds, data, CommandTarget.of(FormCommand.class, "onForm"));
+session.register(guilds, data, new CommandTarget(FormCommand.class, "onForm"));
 ```
 
 `option` uses the registered type adapters. If a value can't be adapted, JDA-Commands sends the usual error message
@@ -129,8 +129,8 @@ If your command has sub commands, you need a <CommandTarget> for each of them, m
 SlashCommandData data = Commands.slash("form", "Fill the form")
         .addSubcommands(new SubcommandData("submit", "Submit the form"), new SubcommandData("reset", "Reset the form"));
 session.register(guilds, data, Map.of(
-        "form submit", CommandTarget.of(FormCommand.class, "onSubmit"),
-        "form reset", CommandTarget.of(FormCommand.class, "onReset")
+        "form submit", new CommandTarget(FormCommand.class, "onSubmit"),
+        "form reset", new CommandTarget(FormCommand.class, "onReset")
 ));
 ```
 
@@ -151,12 +151,12 @@ public void onQuote(CommandEvent event, Message message) {
 ```
 ```java
 session.register(Set.of(guild.getIdLong()), Commands.message("Quote message"),
-        CommandTarget.of(QuoteCommand.class, "onQuote"));
+        new CommandTarget(QuoteCommand.class, "onQuote"));
 ```
 
 ## Guild Commands
-If you pass guild ids, the command is registered as a guild command for exactly these guilds. If you pass an empty set,
-it is registered as a global command. The <CommandScope> of a
+If you pass guild ids, the command is registered as a guild command for exactly these guilds. If you pass `null`, it is
+registered as a global command. An empty set registers nothing. The <CommandScope> of a
 [CommandConfig][[io.github.kaktushose.jdac.definitions.interactions.command.CommandDefinition.CommandConfig]] is
 ignored for runtime commands.
 
@@ -165,7 +165,8 @@ command by its root name. This removes all its sub commands and the context comm
 
 - <CommandSession#unregister(long, String)> unregisters a command for one guild. It stays registered for its other
   guilds.
-- <CommandSession#unregister(String)> unregisters a global command.
+- <CommandSession#unregisterGlobal(String)> unregisters a global command.
+- <CommandSession#unregister(String)> unregisters a command globally and for every guild.
 
 To check whether a root name is already used, call <CommandRegistry#isTaken(Long, String)>.
 <CommandRegistry#entries()> lists all commands, the ones defined in code and the ones registered at runtime.
@@ -179,7 +180,7 @@ them:
 ```java
 try (CommandSession session = jdaCommands.commands().session()) {
     session.register(Set.of(guildA, guildB), new CommandSpec("karma", "Shows the karma", target));
-    session.register(Set.of(), new CommandSpec("docs install", "How to install", docs));
+    session.register(null, new CommandSpec("docs install", "How to install", docs));
     session.unregister(guildC, "honor");
 }
 ```
@@ -191,7 +192,7 @@ sent.
 !!! note
     A session is meant to be used by one thread.
 
-??? tip "Unregistered Commands"
+!!! tip "Unregistered Commands"
     Until the commands are updated, users can still execute an unregistered command. JDA-Commands will then reply
     with the <ErrorMessageFactory#getTimedOutComponentMessage(GenericInteractionCreateEvent)>.
 
@@ -217,16 +218,17 @@ public void onCreate(CommandEvent event, String name, String content) {
 }
 ```
 
-Guilds that aren't cached yet aren't updated right away, the next <JDACommands#updateGuildCommands()> updates them.
+Guilds that aren't cached yet aren't updated right away, the next <CommandRegistry#updateGuildCommands()> updates them.
 
 ### Update Methods
-You can also update commands yourself. These methods wait for Discord like a session does:
+You can also update commands yourself through the <CommandRegistry>. These methods wait for Discord like a session
+does:
 
-- <JDACommands#updateGuildCommands()> updates every guild that wasn't cached yet when a session sent its changes. If you
+- <CommandRegistry#updateGuildCommands()> updates every guild that wasn't cached yet when a session sent its changes. If you
   have commands defined in code with <CommandScope#GUILD>, it updates every cached guild instead, because the
   <io.github.kaktushose.jdac.scope.GuildScopeProvider> may assign them to other guilds than before.
-- <JDACommands#updateGuildCommands(Collection)> updates the given guilds.
-- <JDACommands#updateGlobalCommands()> updates the global commands.
+- <CommandRegistry#updateGuildCommands(Collection)> updates the given guilds.
+- <CommandRegistry#updateGlobalCommands()> updates the global commands.
 
 ## Auto Complete
 [Auto complete](slash.md#auto-complete) works like for annotated commands. You can reference the command by the name

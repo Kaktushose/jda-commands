@@ -1,6 +1,5 @@
 package io.github.kaktushose.jdac.definitions.interactions.command;
 
-import io.github.kaktushose.jdac.annotations.UnstableApi;
 import io.github.kaktushose.jdac.definitions.interactions.CommandRegistry;
 import net.dv8tion.jda.api.interactions.commands.Command;
 
@@ -13,7 +12,6 @@ import net.dv8tion.jda.api.interactions.commands.Command;
 /// @param description the description of a slash command, empty for context commands
 /// @param type        the [Command.Type] of the command
 /// @param definition  the [CommandDefinition] executing the command
-@UnstableApi
 public record CommandEntry(String name, String description, Command.Type type, CommandDefinition definition) {
 
     /// Checks that the [Command.Type] matches the one of the [CommandDefinition].

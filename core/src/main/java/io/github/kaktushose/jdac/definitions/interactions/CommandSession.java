@@ -9,6 +9,7 @@ import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
 import io.github.kaktushose.jdac.internal.register.CommandSessionImpl;
 import net.dv8tion.jda.api.interactions.commands.build.CommandData;
 import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 import java.util.Set;
@@ -20,7 +21,7 @@ import java.util.Set;
 ///
 /// The changes take effect in the [CommandRegistry] immediately, only the update at Discord waits for the flush.
 /// Guilds whose update had to be postponed because they weren't cached are sent by the next
-/// [io.github.kaktushose.jdac.JDACommands#updateGuildCommands()].
+/// [CommandRegistry#updateGuildCommands()].
 ///
 /// A session is meant to be used by one thread. Changes made by another thread while the session is being closed may
 /// not be sent.
@@ -37,9 +38,10 @@ public sealed interface CommandSession extends AutoCloseable permits CommandSess
     /// Registers a slash command whose options are the parameters of the methods the [CommandSpec]s reference. All
     /// specs share one root name and form one command, the names can define sub commands and sub command groups.
     ///
-    /// The command gets registered for the given guilds or as a global command if no guilds are given.
+    /// The command gets registered for the given guilds or as a global command if `guilds` is `null`. An empty [Set]
+    /// registers nothing.
     ///
-    /// @param guilds the ids of the guilds to register the command for or an empty [Set] for a global command
+    /// @param guilds the ids of the guilds to register the command for or `null` for a global command
     /// @param specs  the [CommandSpec]s of the command
     /// @throws IllegalArgumentException    if no [CommandSpec] is given
     /// @throws InvalidDeclarationException if a name breaks the rules of [CommandSpec], if the specs don't share one root
@@ -50,7 +52,7 @@ public sealed interface CommandSession extends AutoCloseable permits CommandSess
     ///                                     other [CommandScope], or if the command would exceed the
     ///                                     number of commands Discord allows per guild or globally
     /// @throws IllegalStateException      if this session is closed
-    void register(Set<Long> guilds, CommandSpec... specs);
+    void register(@Nullable Set<Long> guilds, CommandSpec... specs);
 
     /// Registers a command built as JDA [CommandData] and executed by the given method. Use this for commands whose
     /// options are only known at runtime, the method then only takes a
@@ -63,9 +65,10 @@ public sealed interface CommandSession extends AutoCloseable permits CommandSess
     /// must be set on it. The [`@CommandConfig`][io.github.kaktushose.jdac.annotations.interactions.CommandConfig] of
     /// the method isn't applied.
     ///
-    /// The command gets registered for the given guilds or as a global command if no guilds are given.
+    /// The command gets registered for the given guilds or as a global command if `guilds` is `null`. An empty [Set]
+    /// registers nothing.
     ///
-    /// @param guilds the ids of the guilds to register the command for or an empty [Set] for a global command
+    /// @param guilds the ids of the guilds to register the command for or `null` for a global command
     /// @param data   the [CommandData] of the command, without sub commands
     /// @param target the [CommandTarget] executing the command
     /// @throws InvalidDeclarationException if the command has sub commands, if the target isn't a dynamic command
@@ -76,7 +79,7 @@ public sealed interface CommandSession extends AutoCloseable permits CommandSess
     ///                                     [CommandScope], or if the command would exceed the
     ///                                     number of commands Discord allows per guild or globally
     /// @throws IllegalStateException      if this session is closed
-    void register(Set<Long> guilds, CommandData data, CommandTarget target);
+    void register(@Nullable Set<Long> guilds, CommandData data, CommandTarget target);
 
     /// Registers a slash command with sub commands built as JDA [SlashCommandData]. Each sub command is executed by
     /// the method of its [CommandTarget], those methods only take a
@@ -88,9 +91,10 @@ public sealed interface CommandSession extends AutoCloseable permits CommandSess
     /// [`@CommandConfig`][io.github.kaktushose.jdac.annotations.interactions.CommandConfig] of the methods isn't
     /// applied.
     ///
-    /// The command gets registered for the given guilds or as a global command if no guilds are given.
+    /// The command gets registered for the given guilds or as a global command if `guilds` is `null`. An empty [Set]
+    /// registers nothing.
     ///
-    /// @param guilds  the ids of the guilds to register the command for or an empty [Set] for a global command
+    /// @param guilds  the ids of the guilds to register the command for or `null` for a global command
     /// @param data    the [SlashCommandData] of the command
     /// @param targets the [CommandTarget]s by the full names of the sub commands, every sub command needs exactly
     ///                one
@@ -101,13 +105,21 @@ public sealed interface CommandSession extends AutoCloseable permits CommandSess
     ///                                     [CommandScope], or if the command would exceed the
     ///                                     number of commands Discord allows per guild or globally
     /// @throws IllegalStateException      if this session is closed
-    void register(Set<Long> guilds, SlashCommandData data, Map<String, CommandTarget> targets);
+    void register(@Nullable Set<Long> guilds, SlashCommandData data, Map<String, CommandTarget> targets);
 
     /// Unregisters every global runtime command with the given root name, including all its sub commands and the
     /// context commands of that name. Commands defined in code can't be unregistered.
     ///
     /// @param root the root name of the command
     /// @return `true` if a global runtime command with the given root name was registered
+    /// @throws IllegalStateException if this session is closed
+    boolean unregisterGlobal(String root);
+
+    /// Unregisters every runtime command with the given root name, globally and for every guild, including all its sub
+    /// commands and the context commands of that name. Commands defined in code can't be unregistered.
+    ///
+    /// @param root the root name of the command
+    /// @return `true` if a runtime command with the given root name was registered globally or for any guild
     /// @throws IllegalStateException if this session is closed
     boolean unregister(String root);
 
@@ -127,7 +139,7 @@ public sealed interface CommandSession extends AutoCloseable permits CommandSess
     /// The updates are built and sent on a separate thread, one after another in the order they were requested.
     /// This method waits until Discord answered and throws the failure of an update. Inside an interaction controller
     /// method, defer the reply first. Guilds that aren't cached yet are updated by the next
-    /// [io.github.kaktushose.jdac.JDACommands#updateGuildCommands()].
+    /// [CommandRegistry#updateGuildCommands()].
     ///
     /// @throws IllegalStateException if this session is closed, if [io.github.kaktushose.jdac.JDACommands] isn't
     ///                               started yet or if it is shut down

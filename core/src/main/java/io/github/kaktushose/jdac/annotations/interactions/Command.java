@@ -1,5 +1,6 @@
 package io.github.kaktushose.jdac.annotations.interactions;
 
+import io.github.kaktushose.jdac.definitions.interactions.CommandSession;
 import io.github.kaktushose.jdac.dispatching.adapter.internal.TypeAdapters;
 import io.github.kaktushose.jdac.dispatching.events.interactions.CommandEvent;
 import net.dv8tion.jda.api.entities.Member;
@@ -69,7 +70,7 @@ import java.util.Optional;
 /// # Dynamic Commands
 /// With [#dynamic()] set to `true`, the method defines a command whose name and description are only known at
 /// runtime. It isn't registered at startup but through a
-/// [CommandSession][io.github.kaktushose.jdac.definitions.interactions.CommandSession]. [#value()] and [#desc()]
+/// [CommandSession]. [#value()] and [#desc()]
 /// must be left empty, the parameters are declared as described above and the command type is read from [#type()]
 /// like for every other command. The value of [Interaction] isn't applied to dynamic commands.
 ///

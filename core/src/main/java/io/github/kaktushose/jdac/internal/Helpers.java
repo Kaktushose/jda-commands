@@ -133,14 +133,14 @@ public final class Helpers {
         }
     }
 
-    /// The name of a method in the form `Class.method`, as used in error messages and as display name of commands
+    /// The name of a method in the form `Class#method`, as used in error messages and as display name of commands
     /// without a signature.
     ///
     /// @param clazz  the [ClassDescription] declaring the method
     /// @param method the [MethodDescription]
     /// @return the name of the method
     public static String methodName(ClassDescription clazz, MethodDescription method) {
-        return "%s.%s".formatted(clazz.name(), method.name());
+        return "%s#%s".formatted(clazz.name(), method.name());
     }
 
     /// Finds the [AutoCompleteDefinition] handling an option of a slash command. Only auto completes with a rule naming

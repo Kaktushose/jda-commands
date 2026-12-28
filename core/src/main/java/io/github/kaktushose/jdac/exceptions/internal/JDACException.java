@@ -13,7 +13,7 @@ import java.util.Map;
 ///
 /// @implNote Error messages can be loaded from a Fluava bundle file called "jdac_internal_en.ftl" located in the resources folder.
 public sealed class JDACException extends RuntimeException
-        permits ConfigurationException, InternalException, InvalidDeclarationException, ParsingException, ReplyException {
+        permits AdaptingFailedException, ConfigurationException, InternalException, InvalidDeclarationException, ParsingException, ReplyException {
 
     protected static final Bundle errorMessages = Fluava.create(Locale.ENGLISH).loadBundle("jdac_internal");
     private final String key;

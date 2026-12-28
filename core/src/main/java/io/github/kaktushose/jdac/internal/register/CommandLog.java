@@ -1,5 +1,7 @@
 package io.github.kaktushose.jdac.internal.register;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
@@ -12,11 +14,11 @@ final class CommandLog {
     private final Set<Long> guilds = new HashSet<>();
     private boolean global;
 
-    /// Records a change for the given guilds or for the global commands if no guilds are given.
+    /// Records a change for the given guilds or for the global commands if `guilds` is `null`.
     ///
-    /// @param guilds the ids of the changed guilds or an empty [Set] for the global commands
-    void record(Set<Long> guilds) {
-        if (guilds.isEmpty()) {
+    /// @param guilds the ids of the changed guilds or `null` for the global commands
+    void record(@Nullable Set<Long> guilds) {
+        if (guilds == null) {
             global = true;
         } else {
             add(guilds);

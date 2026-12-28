@@ -172,38 +172,22 @@ public final class JDACommands {
         return introspection.get(JDACProperty.COMMAND_REGISTRY);
     }
 
-    /// Updates all global commands, the ones defined in code with [CommandScope#GLOBAL] and the ones registered at
-    /// runtime.
+    /// Updates the guild commands of every guild whose update was postponed and, if commands defined in code use
+    /// [CommandScope#GUILD], of every cached guild.
     ///
-    /// The update is built and sent on a separate thread, one after another in the order the updates were requested.
-    /// This method waits until Discord answered and throws the failure of the update. Inside an interaction controller
-    /// method, defer the reply first.
-    public void updateGlobalCommands() {
-        CommandUpdater.complete(updater.updateGlobalCommands());
-    }
-
-    /// Updates the guild commands of every guild whose update was postponed because it wasn't cached when a
-    /// [io.github.kaktushose.jdac.definitions.interactions.CommandSession] was flushed. If commands defined in code use
-    /// [CommandScope#GUILD], every cached guild is updated, as the
-    /// [io.github.kaktushose.jdac.scope.GuildScopeProvider] may assign them to other guilds than before.
-    ///
-    /// The update is built and sent on a separate thread, one after another in the order the updates were requested.
-    /// This method waits until Discord answered and throws the failure of the update. Inside an interaction controller
-    /// method, defer the reply first.
+    /// @deprecated use [CommandRegistry#updateGuildCommands()] of [#commands()]
+    @Deprecated(since = "5.2.0", forRemoval = true)
     public void updateGuildCommands() {
-        CommandUpdater.complete(updater.updatePostponedGuildCommands());
+        commands().updateGuildCommands();
     }
 
-    /// Updates the guild commands of the given [Guild]s, the ones defined in code with [CommandScope#GUILD] and the ones
-    /// registered at runtime. The given guilds count as updated, they are no longer postponed.
-    ///
-    /// The update is built and sent on a separate thread, one after another in the order the updates were requested.
-    /// This method waits until Discord answered and throws the failure of the update. Inside an interaction controller
-    /// method, defer the reply first.
+    /// Updates the guild commands of the given [Guild]s.
     ///
     /// @param guilds a [Collection] of guilds to update.
+    /// @deprecated use [CommandRegistry#updateGuildCommands(Collection)] of [#commands()]
+    @Deprecated(since = "5.2.0", forRemoval = true)
     public void updateGuildCommands(Collection<Guild> guilds) {
-        CommandUpdater.complete(updater.updateGuildCommands(Objects.requireNonNull(guilds)));
+        commands().updateGuildCommands(guilds);
     }
 
     /// Gets a [`Button`][io.github.kaktushose.jdac.annotations.interactions.Button] based on the method name

@@ -6,6 +6,7 @@ import io.github.kaktushose.jdac.dispatching.events.ModalReplyableEvent;
 import io.github.kaktushose.jdac.dispatching.handling.command.OptionConverter;
 import io.github.kaktushose.jdac.dispatching.reply.internal.ReplyAction;
 import io.github.kaktushose.jdac.exceptions.ConfigurationException;
+import io.github.kaktushose.jdac.exceptions.internal.AdaptingFailedException;
 import io.github.kaktushose.jdac.internal.Helpers;
 import io.github.kaktushose.jdac.property.JDACProperty;
 import io.github.kaktushose.proteus.conversion.ConversionResult;
@@ -72,7 +73,7 @@ public final class CommandEvent extends ModalReplyableEvent<GenericCommandIntera
         InvocationContext<?> context = scopedInvocationContext();
         new ReplyAction(context.replyConfig()).reply(JDACProperty.ERROR_MESSAGE_FACTORY.scopedGet()
                 .getTypeAdaptingFailedMessage(Helpers.errorContext(jdaEvent(), context.definition(), name), failure));
-        return new OptionConverter.AdaptingFailedException(name);
+        return new AdaptingFailedException(name);
     }
 
     @Override

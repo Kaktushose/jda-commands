@@ -1,7 +1,10 @@
 package io.github.kaktushose.jdac.definitions.interactions.command;
 
 import io.github.kaktushose.jdac.annotations.UnstableApi;
+import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
 import org.jspecify.annotations.Nullable;
+
+import static io.github.kaktushose.jdac.message.placeholder.Entry.entry;
 
 /// Defines a slash command registered at runtime by its name and description. Its options are the parameters of the
 /// method the [CommandTarget] references.
@@ -15,6 +18,15 @@ import org.jspecify.annotations.Nullable;
 /// @param target      the [CommandTarget] executing the command or `null` for the root of sub commands
 @UnstableApi
 public record CommandSpec(String name, String description, @Nullable CommandTarget target) {
+
+    /// Checks that only a spec with a root name has no target.
+    ///
+    /// @throws InvalidDeclarationException if the target is `null` and the name has more than one label
+    public CommandSpec {
+        if (target == null && name.contains(" ")) {
+            throw new InvalidDeclarationException("command-spec-root", entry("name", name.split(" ")[0]));
+        }
+    }
 
     /// Creates a new [CommandSpec] executed by the given method.
     ///

@@ -5,6 +5,7 @@ import io.github.kaktushose.jdac.definitions.interactions.command.CommandSpec;
 import io.github.kaktushose.jdac.definitions.interactions.command.CommandTarget;
 import net.dv8tion.jda.api.interactions.commands.build.CommandData;
 import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 import java.util.Set;
@@ -21,27 +22,33 @@ public final class CommandSessionImpl implements CommandSession {
     }
 
     @Override
-    public void register(Set<Long> guilds, CommandSpec... specs) {
+    public void register(@Nullable Set<Long> guilds, CommandSpec... specs) {
         open();
         registry.register(changes, guilds, specs);
     }
 
     @Override
-    public void register(Set<Long> guilds, CommandData data, CommandTarget target) {
+    public void register(@Nullable Set<Long> guilds, CommandData data, CommandTarget target) {
         open();
         registry.register(changes, guilds, data, target);
     }
 
     @Override
-    public void register(Set<Long> guilds, SlashCommandData data, Map<String, CommandTarget> targets) {
+    public void register(@Nullable Set<Long> guilds, SlashCommandData data, Map<String, CommandTarget> targets) {
         open();
         registry.register(changes, guilds, data, targets);
     }
 
     @Override
-    public boolean unregister(String root) {
+    public boolean unregisterGlobal(String root) {
         open();
         return registry.unregister(changes, null, root);
+    }
+
+    @Override
+    public boolean unregister(String root) {
+        open();
+        return registry.unregisterEverywhere(changes, root);
     }
 
     @Override

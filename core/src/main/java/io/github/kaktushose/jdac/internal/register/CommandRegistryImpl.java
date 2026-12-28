@@ -15,6 +15,7 @@ import io.github.kaktushose.jdac.exceptions.ConfigurationException;
 import io.github.kaktushose.jdac.exceptions.InvalidDeclarationException;
 import io.github.kaktushose.jdac.internal.Helpers;
 import io.github.kaktushose.jdac.internal.logging.JDACLogger;
+import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.build.CommandData;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
@@ -33,6 +34,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -129,11 +131,31 @@ public final class CommandRegistryImpl implements CommandRegistry {
         }
     }
 
-    CompletableFuture<Void> flush(CommandLog changeLog) {
+    @Override
+    public void updateGlobalCommands() {
+        CommandUpdater.complete(updater().updateGlobalCommands());
+    }
+
+    @Override
+    public void updateGuildCommands() {
+        CommandUpdater.complete(updater().updatePostponedGuildCommands());
+    }
+
+    @Override
+    public void updateGuildCommands(Collection<Guild> guilds) {
+        CommandUpdater.complete(updater().updateGuildCommands(Objects.requireNonNull(guilds)));
+    }
+
+    private CommandUpdater updater() {
         CommandUpdater current = updater;
         if (current == null) {
             throw new IllegalStateException("Commands can't be updated before JDACommands is started");
         }
+        return current;
+    }
+
+    CompletableFuture<Void> flush(CommandLog changeLog) {
+        CommandUpdater current = updater();
         Changes drained;
         lock.lock();
         try {
@@ -152,7 +174,7 @@ public final class CommandRegistryImpl implements CommandRegistry {
                 .toList();
     }
 
-    void register(CommandLog changeLog, Set<Long> guilds, CommandSpec... specs) {
+    void register(CommandLog changeLog, @Nullable Set<Long> guilds, CommandSpec... specs) {
         lock.lock();
         try {
             if (specs.length == 0) {
@@ -170,7 +192,7 @@ public final class CommandRegistryImpl implements CommandRegistry {
                 }
                 CommandTarget target = spec.target();
                 if (target == null) {
-                    if (!spec.name().equals(root) || description != null) {
+                    if (description != null) {
                         throw new InvalidDeclarationException("command-spec-root", entry("name", root));
                     }
                     description = spec.description();
@@ -189,7 +211,7 @@ public final class CommandRegistryImpl implements CommandRegistry {
         }
     }
 
-    void register(CommandLog changeLog, Set<Long> guilds, CommandData data, CommandTarget target) {
+    void register(CommandLog changeLog, @Nullable Set<Long> guilds, CommandData data, CommandTarget target) {
         lock.lock();
         try {
             String description = "";
@@ -207,7 +229,7 @@ public final class CommandRegistryImpl implements CommandRegistry {
         }
     }
 
-    void register(CommandLog changeLog, Set<Long> guilds, SlashCommandData data, Map<String, CommandTarget> targets) {
+    void register(CommandLog changeLog, @Nullable Set<Long> guilds, SlashCommandData data, Map<String, CommandTarget> targets) {
         lock.lock();
         try {
             Map<String, String> leaves = leaves(data);
@@ -246,7 +268,7 @@ public final class CommandRegistryImpl implements CommandRegistry {
     }
 
     private CommandDefinition target(CommandTarget target, Command.Type type) {
-        String method = "%s.%s".formatted(target.origin().getName(), target.method());
+        String method = "%s#%s".formatted(target.origin().getName(), target.method());
         String id = InteractionDefinition.createDefinitionId(target.origin().getName(), target.method());
         CommandDefinition definition = interactions.find(CommandDefinition.class, it -> it.definitionId().equals(id))
                 .stream()
@@ -262,13 +284,18 @@ public final class CommandRegistryImpl implements CommandRegistry {
         return definition;
     }
 
-    private void add(CommandLog changeLog, String root, Command.Type type, Registration registration, Set<Long> guilds) {
+    private void add(CommandLog changeLog, String root, Command.Type type, Registration registration, @Nullable Set<Long> guilds) {
         for (CommandEntry entry : registration.entries()) {
             annotated().filter(it -> clashes(it, entry)).findFirst().ifPresent(existing -> {
                 throw duplicate(entry, existing);
             });
         }
-        Stream<Key> conflicting = guilds.isEmpty()
+        if (guilds != null && guilds.isEmpty()) {
+            data(registration, NO_LOCALIZATION);
+            log.debug("Runtime command {} registered for no guild", root);
+            return;
+        }
+        Stream<Key> conflicting = guilds == null
                 ? runtime.keySet().stream().filter(key -> key.root().equals(root) && key.type() == type)
                 : Stream.concat(Stream.of(new Key(null, root, type)), guilds.stream().map(guild -> new Key(guild, root, type)))
                         .filter(runtime::containsKey);
@@ -279,24 +306,25 @@ public final class CommandRegistryImpl implements CommandRegistry {
         checkLimit(root, type, guilds);
 
         data(registration, NO_LOCALIZATION);
-        if (guilds.isEmpty()) {
+        if (guilds == null) {
             runtime.put(new Key(null, root, type), registration);
+        } else {
+            guilds.forEach(guild -> runtime.put(new Key(guild, root, type), registration));
         }
-        guilds.forEach(guild -> runtime.put(new Key(guild, root, type), registration));
         changeLog.record(guilds);
         log.debug("Registered runtime command(s) {} for guild(s) {}",
                 registration.entries().stream().map(CommandEntry::displayName).toList(),
-                guilds.isEmpty() ? "GLOBAL" : guilds);
+                guilds == null ? "GLOBAL" : guilds);
     }
 
-    private void checkLimit(String root, Command.Type type, Set<Long> guilds) {
+    private void checkLimit(String root, Command.Type type, @Nullable Set<Long> guilds) {
         int limit = switch (type) {
             case SLASH -> Commands.MAX_SLASH_COMMANDS;
             case USER -> Commands.MAX_USER_COMMANDS;
             case MESSAGE -> Commands.MAX_MESSAGE_COMMANDS;
             default -> Integer.MAX_VALUE;
         };
-        if (guilds.isEmpty()) {
+        if (guilds == null) {
             long annotatedRoots = global.stream().filter(entry -> entry.type() == type).map(CommandEntry::root).distinct().count();
             long runtimeRoots = runtime.keySet().stream().filter(key -> key.guild() == null && key.type() == type).count();
             if (annotatedRoots + runtimeRoots >= limit) {
@@ -327,9 +355,24 @@ public final class CommandRegistryImpl implements CommandRegistry {
                 removed |= runtime.remove(new Key(guild, root, type)) != null;
             }
             if (removed) {
-                changeLog.record(guild == null ? Set.of() : Set.of(guild));
+                changeLog.record(guild == null ? null : Set.of(guild));
             }
             return removed;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    boolean unregisterEverywhere(CommandLog changeLog, String root) {
+        lock.lock();
+        try {
+            List<Key> keys = runtime.keySet().stream().filter(key -> key.root().equals(root)).toList();
+            keys.forEach(runtime::remove);
+            if (keys.stream().anyMatch(key -> key.guild() == null)) {
+                changeLog.record(null);
+            }
+            changeLog.add(keys.stream().map(Key::guild).filter(Objects::nonNull).collect(Collectors.toSet()));
+            return !keys.isEmpty();
         } finally {
             lock.unlock();
         }
