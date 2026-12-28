@@ -29,35 +29,7 @@ jobs:
           HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          artifacts=$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" --jq '[.artifacts[] | select(.name == "pr-snapshot")] | length')
-          if [[ "$artifacts" != "1" ]]; then
-            echo "No snapshot was built in run $RUN_ID."
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          pull=$(gh api --method GET "repos/$REPO/pulls" -f state=open -f head="$HEAD_OWNER:$HEAD_BRANCH" \
-            --jq "[.[] | select(.head.sha == \"$HEAD_SHA\")] | if length == 1 then .[0] | \"\(.number) \(.head.repo.full_name)\" else empty end")
-          if [[ -z "$pull" ]]; then
-            echo "No open pull request has $HEAD_SHA as head."
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          read -r number head_repo <<< "$pull"
-
-          if [[ "$head_repo" != "$REPO" ]]; then
-            approvals=$(gh api --paginate "repos/$REPO/pulls/$number/reviews" \
-              --jq ".[] | select(.state == \"APPROVED\" and .commit_id == \"$HEAD_SHA\" and (.author_association == \"OWNER\" or .author_association == \"MEMBER\" or .author_association == \"COLLABORATOR\")) | .id" | wc -l)
-            if [[ "$approvals" -eq 0 ]]; then
-              echo "Pull request #$number from $head_repo has no maintainer approval for $HEAD_SHA."
-              echo "publish=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-          fi
-
-          echo "number=$number" >> "$GITHUB_OUTPUT"
-          echo "publish=true" >> "$GITHUB_OUTPUT"
+        run: .github/workflows/pr-snapshot/check-pull-request.sh
       - uses: actions/download-artifact@v8
         if: ${{ steps.check.outputs.publish == 'true' }}
         with:
@@ -94,18 +66,4 @@ jobs:
           NUMBER: ${{ steps.check.outputs.number }}
           ARTIFACTS: ${{ steps.deploy.outputs.artifacts }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          marker="<!-- pr-snapshot -->"
-          body="$marker
-          Snapshot of $HEAD_SHA published to \`https://eldonexus.de/repository/maven-snapshots/\`:
-
-          \`\`\`
-          $ARTIFACTS
-          \`\`\`"
-          comment=$(gh api --paginate "repos/$REPO/issues/$NUMBER/comments" \
-            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
-          if [[ -n "$comment" ]]; then
-            gh api --method PATCH "repos/$REPO/issues/comments/$comment" -f body="$body" > /dev/null
-          else
-            gh api --method POST "repos/$REPO/issues/$NUMBER/comments" -f body="$body" > /dev/null
-          fi
+        run: .github/workflows/pr-snapshot/comment.sh
