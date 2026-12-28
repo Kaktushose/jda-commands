@@ -10,7 +10,10 @@ repositories {
 
 allprojects {
     version = "5.1.1"
-    if (System.getenv("DEPLOY_ACTIVE") == "SNAPSHOT") {
+    val pullRequest = System.getenv("PR_NUMBER")
+    if (!pullRequest.isNullOrBlank()) {
+        version = "$version+pr-$pullRequest-SNAPSHOT"
+    } else if (System.getenv("DEPLOY_ACTIVE") == "SNAPSHOT") {
         if (!version.toString().endsWith("-SNAPSHOT")) {
             val semver = SemanticVersion.of(version.toString())
             val snapshotSemver = SemanticVersion.of(semver.major, semver.minor + 1, "-", "SNAPSHOT", null)

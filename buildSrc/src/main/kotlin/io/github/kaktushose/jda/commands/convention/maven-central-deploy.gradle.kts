@@ -46,6 +46,13 @@ publishing {
         maven {
             setUrl(layout.buildDirectory.dir("staging-deploy"))
         }
+        if (!System.getenv("PR_NUMBER").isNullOrBlank()) {
+            maven {
+                name = "EldoNexus"
+                setUrl("https://eldonexus.de/repository/maven-snapshots/")
+                credentials(PasswordCredentials::class)
+            }
+        }
     }
 }
 
