@@ -1,15 +1,6 @@
-"""
-Deploys the Maven artifacts of a pull request build to EldoNexus.
+"""Deploy the Maven artifacts of an untrusted pull request build to EldoNexus without executing anything in them."""
 
-The artifacts come from a build of pull request code, which may be untrusted. Nothing in them is executed: every POM
-is only parsed for its coordinates, which must name a jda-commands group and the snapshot version of the given pull
-request, and Maven's deploy-file uploads the jar, sources and javadoc next to it. Maven runs in an empty directory so
-no project or extension from the artifacts is picked up.
-
-Usage: deploy.py <artifact directory> <pull request number>
-Prints one ``group:artifact:version`` line per deployed artifact.
-"""
-
+import argparse
 import re
 import subprocess
 import sys
@@ -57,7 +48,7 @@ def validate(root: Path, pom: Path, pull_request: str) -> tuple[str, str, str]:
 
 
 def deploy(pom: Path) -> None:
-    """Deploy the POM with its jar, sources and javadoc through Maven's deploy-file."""
+    """Deploy the POM with its jar, sources and javadoc, running Maven in an empty directory away from the artifacts."""
     base = pom.with_suffix("")
     jar = base.with_name(base.name + ".jar")
     if not jar.is_file():
@@ -81,10 +72,22 @@ def deploy(pom: Path) -> None:
         subprocess.run(command, cwd=empty, check=True, stdout=sys.stderr)
 
 
+def arguments() -> argparse.Namespace:
+    """Parse the artifact directory and the pull request number from the command line."""
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Prints one group:artifact:version line per deployed artifact.",
+    )
+    parser.add_argument("artifacts", type=Path, help="local Maven repository built from the pull request")
+    parser.add_argument("pull_request", help="number of the pull request the artifacts were built from")
+    return parser.parse_args()
+
+
 def main() -> None:
     """Validate every POM in the directory before deploying any of them."""
-    root = Path(sys.argv[1]).resolve()
-    pull_request = sys.argv[2]
+    args = arguments()
+    root = args.artifacts.resolve()
+    pull_request = args.pull_request
     if not pull_request.isdigit():
         fail(f"pull request number {pull_request} is malformed")
     if any(path.is_symlink() for path in root.rglob("*")):
